@@ -302,16 +302,18 @@ export function AppShell({
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="font-serif font-bold text-olive text-base sm:text-lg tracking-wider">
-                  DIMITRI DESIGN
-                </span>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <img
+                  src="/images/dimitri-logo-olive.png"
+                  alt="DIMITRI DESIGN SCHOOL"
+                  className="h-6 sm:h-7 w-auto object-contain block shrink-0"
+                />
                 <span className="inline-flex items-center gap-1 rounded-full bg-cream border border-border-olive px-2.5 py-0.5 text-[11px] font-semibold text-olive">
                   <Building2 className="h-3 w-3" />
                   {user.branchName ? `${user.branchName} BRANCH` : 'ALL BRANCHES'}
                 </span>
               </div>
-              {title && <p className="text-xs text-ink-secondary truncate">{title}</p>}
+              {title && <p className="text-xs text-ink-secondary truncate mt-0.5">{title}</p>}
             </div>
           </div>
 
