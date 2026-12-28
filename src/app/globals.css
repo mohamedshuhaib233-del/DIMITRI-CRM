@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --dd-primary: #455230;
+  --dd-dark-olive: #303B22;
+  --dd-olive-hover: #566541;
+  --dd-light-olive: #DCE1CF;
+  --dd-muted-olive: #82906D;
+  --dd-pale-olive: #B5BF9F;
+  --dd-secondary: #EBEBD8;
+  --dd-off-white: #F8F8F0;
+  --dd-white: #FFFFFF;
+  --dd-text-main: #26301C;
+  --dd-text-secondary: #6B725E;
+  --dd-border: #D2D5C1;
+  --dd-success: #16A34A;
+  --dd-warning: #D97706;
+  --dd-error: #DC2626;
+}
+
+html,
+body {
+  background-color: var(--dd-off-white);
+  color: var(--dd-text-main);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  .dd-card {
+    @apply bg-white border border-border-olive rounded-xl shadow-card transition-all duration-200;
+  }
+  .dd-card-cream {
+    @apply bg-cream-off border border-border-olive rounded-xl shadow-card;
+  }
+  .dd-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-olive text-cream px-4 py-2.5 text-sm font-medium transition-all duration-200 hover:bg-olive-dark focus:outline-none focus:ring-2 focus:ring-olive/40 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .dd-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-cream text-olive border border-olive px-4 py-2.5 text-sm font-medium transition-all duration-200 hover:bg-olive-light focus:outline-none focus:ring-2 focus:ring-olive/30 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .dd-btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg text-olive px-3 py-2 text-sm font-medium transition-colors hover:bg-olive-light/60;
+  }
+  .dd-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-status-error text-white px-4 py-2.5 text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50;
+  }
+  .dd-input {
+    @apply w-full rounded-lg border border-border-olive bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-secondary/70 focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/20 transition-colors;
+  }
+  .dd-label {
+    @apply block text-xs font-semibold uppercase tracking-wide text-ink-secondary mb-1.5;
+  }
+}
+
+/* Custom olive scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #EBEBD8;
+}
+::-webkit-scrollbar-thumb {
+  background: #82906D;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #455230;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

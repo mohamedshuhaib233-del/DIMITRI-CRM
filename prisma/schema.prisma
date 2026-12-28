@@ -1,0 +1,510 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Branch {
+  id          String   @id @default(cuid())
+  name        String   @unique // NILAMBUR, CALICUT, EDAKKARA
+  slug        String   @unique // nilambur, calicut, edakkara
+  code        String   @unique // NLB, CLT, EDK
+  address     String?
+  phone       String?
+  email       String?
+  status      String   @default("ACTIVE") // ACTIVE, INACTIVE
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users               User[]
+  courses             Course[]
+  adminProfiles       AdminProfile[]
+  staffProfiles       StaffProfile[]
+  studentProfiles     StudentProfile[]
+  enrollments         StudentEnrollment[]
+  attendanceRecords   AttendanceRecord[]
+  feeRecords          FeeRecord[]
+  feePayments         FeePayment[]
+  salaryRecords       SalaryRecord[]
+  salaryPayments      SalaryPayment[]
+  accountTransactions AccountTransaction[]
+  monthlyBalances     MonthlyBalance[]
+  auditLogs           AuditLog[]
+}
+
+model UploadedFile {
+  id           String   @id @default(cuid())
+  originalName String
+  storedName   String   @unique
+  mimeType     String
+  sizeBytes    Int
+  category     String   // PROFILE_PHOTO, EXPENSE_RECEIPT
+  ownerUserId  String?
+  branchId     String?
+  createdAt    DateTime @default(now())
+
+  userPhotos        User[]               @relation("UserProfilePhoto")
+  transactionProofs AccountTransaction[] @relation("TransactionReceipt")
+}
+
+model User {
+  id             String   @id @default(cuid())
+  role           String   // FOUNDER, ADMIN, STAFF, STUDENT
+  status         String   @default("PENDING_APPROVAL") // PENDING_APPROVAL, ACTIVE, DISABLED
+  fullName       String
+  registerNumber String?  @unique
+  phone          String?  @unique
+  email          String?
+  dateOfBirth    DateTime?
+  passwordHash   String
+  branchId       String?
+  photoFileId    String?
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  branch              Branch?              @relation(fields: [branchId], references: [id])
+  photoFile           UploadedFile?        @relation("UserProfilePhoto", fields: [photoFileId], references: [id])
+  founderProfile      FounderProfile?
+  adminProfile        AdminProfile?
+  staffProfile        StaffProfile?
+  studentProfile      StudentProfile?
+  sessions            Session[]
+  passkeys            PasskeyCredential[]
+  attendanceRecords   AttendanceRecord[]   @relation("AttendanceSubject")
+  attendanceMarked    AttendanceRecord[]   @relation("AttendanceMarker")
+  attendanceAudits    AttendanceAuditLog[] @relation("AttendanceAuditor")
+  salaryRecords       SalaryRecord[]
+  salaryPaymentsMade  SalaryPayment[]      @relation("SalaryRecorder")
+  feePaymentsRecorded FeePayment[]         @relation("FeeRecorder")
+  accountEntries      AccountTransaction[] @relation("TransactionCreator")
+  notifications       Notification[]
+  permissionOverrides RolePermission[]
+  approvalsRequested  UserApproval[]       @relation("ApprovalSubject")
+  approvalsDecided    UserApproval[]       @relation("ApprovalDecider")
+  auditLogs           AuditLog[]
+
+  @@index([role, branchId, status])
+  @@index([fullName])
+}
+
+model FounderProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  verifiedPhone    String   @unique
+  phoneVerifiedAt  DateTime
+  recoveryEmail    String?
+  designation      String   @default("Founder & Managing Trustee")
+  isPrimaryFounder Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AdminProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  branchId       String
+  canAccountBook Boolean  @default(true)
+  designation    String   @default("Branch Administrator")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id])
+}
+
+model StaffProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  branchId    String
+  category    String   // TEACHING, ADMINISTRATION, MANAGING, ACCOUNTING
+  designation String?
+  baseSalary  Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@index([branchId, category])
+}
+
+model StudentProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  branchId        String
+  courseId        String
+  courseDuration  String   // 8_MONTHS, 1_YEAR, 2_YEARS, 3_YEARS
+  courseStartDate DateTime
+  courseEndDate   DateTime
+  guardianName    String?
+  guardianPhone   String?
+  address         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch      Branch              @relation(fields: [branchId], references: [id])
+  course      Course              @relation(fields: [courseId], references: [id])
+  enrollments StudentEnrollment[]
+  feeRecords  FeeRecord[]
+
+  @@index([branchId, courseId])
+}
+
+model Course {
+  id           String   @id @default(cuid())
+  branchId     String
+  name         String
+  code         String
+  duration     String   // 8_MONTHS, 1_YEAR, 2_YEARS, 3_YEARS
+  startDate    DateTime
+  endDate      DateTime
+  admissionFee Float    @default(0)
+  monthlyFee   Float    @default(0)
+  otherFee     Float    @default(0)
+  description  String?
+  status       String   @default("ACTIVE") // ACTIVE, COMPLETED, INACTIVE
+  createdById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  branch      Branch              @relation(fields: [branchId], references: [id])
+  students    StudentProfile[]
+  enrollments StudentEnrollment[]
+  attendance  AttendanceRecord[]
+
+  @@unique([branchId, code])
+  @@index([branchId, status])
+}
+
+model StudentEnrollment {
+  id         String   @id @default(cuid())
+  studentId  String
+  courseId   String
+  branchId   String
+  enrolledAt DateTime @default(now())
+  status     String   @default("ACTIVE") // ACTIVE, COMPLETED, WITHDRAWN
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  course  Course         @relation(fields: [courseId], references: [id])
+  branch  Branch         @relation(fields: [branchId], references: [id])
+
+  @@unique([studentId, courseId])
+}
+
+model AttendanceRecord {
+  id         String   @id @default(cuid())
+  userId     String
+  userRole   String   // STUDENT, STAFF, ADMIN
+  branchId   String
+  courseId   String?
+  date       String   // YYYY-MM-DD in Asia/Kolkata
+  status     String   // PRESENT, ABSENT, LEAVE
+  notes      String?
+  markedById String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User                 @relation("AttendanceSubject", fields: [userId], references: [id], onDelete: Cascade)
+  marker   User                 @relation("AttendanceMarker", fields: [markedById], references: [id])
+  branch   Branch               @relation(fields: [branchId], references: [id])
+  course   Course?              @relation(fields: [courseId], references: [id])
+  audits   AttendanceAuditLog[]
+
+  @@unique([userId, date])
+  @@index([branchId, date, userRole])
+  @@index([courseId, date])
+}
+
+model AttendanceAuditLog {
+  id                 String   @id @default(cuid())
+  attendanceRecordId String
+  previousStatus     String
+  newStatus          String
+  reason             String?
+  changedById        String
+  createdAt          DateTime @default(now())
+
+  record    AttendanceRecord @relation(fields: [attendanceRecordId], references: [id], onDelete: Cascade)
+  changedBy User             @relation("AttendanceAuditor", fields: [changedById], references: [id])
+}
+
+model FeeRecord {
+  id          String   @id @default(cuid())
+  studentId   String
+  branchId    String
+  feeType     String   // ADMISSION, MONTHLY, OTHER
+  title       String
+  monthKey    String?  // YYYY-MM for monthly fees
+  totalAmount Float
+  paidAmount  Float    @default(0)
+  balance     Float
+  dueDate     DateTime
+  status      String   @default("PENDING") // PAID, PENDING, OVERDUE
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  student  StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  branch   Branch         @relation(fields: [branchId], references: [id])
+  payments FeePayment[]
+
+  @@index([studentId, feeType])
+  @@index([branchId, status, dueDate])
+  @@index([monthKey])
+}
+
+model FeePayment {
+  id            String   @id @default(cuid())
+  feeRecordId   String
+  branchId      String
+  amount        Float
+  paymentDate   DateTime @default(now())
+  paymentMethod String   // CASH, UPI, BANK_TRANSFER, OTHER
+  receiptNumber String   @unique
+  referenceNo   String?
+  notes         String?
+  confirmed     Boolean  @default(true)
+  recordedById  String
+  createdAt     DateTime @default(now())
+
+  feeRecord          FeeRecord           @relation(fields: [feeRecordId], references: [id], onDelete: Cascade)
+  branch             Branch              @relation(fields: [branchId], references: [id])
+  recordedBy         User                @relation("FeeRecorder", fields: [recordedById], references: [id])
+  accountTransaction AccountTransaction?
+
+  @@index([branchId, paymentDate])
+}
+
+model SalaryRecord {
+  id          String    @id @default(cuid())
+  userId      String
+  userRole    String    // STAFF, ADMIN
+  branchId    String
+  year        Int
+  month       Int       // 1..12
+  amount      Float
+  status      String    @default("PENDING") // PAID, PENDING
+  paidDate    DateTime?
+  createdById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch   Branch          @relation(fields: [branchId], references: [id])
+  payments SalaryPayment[]
+
+  @@unique([userId, year, month])
+  @@index([branchId, year, month, status])
+}
+
+model SalaryPayment {
+  id             String   @id @default(cuid())
+  salaryRecordId String
+  branchId       String
+  amount         Float
+  paymentDate    DateTime @default(now())
+  paymentMethod  String   // CASH, UPI, BANK_TRANSFER, OTHER
+  referenceNo    String?
+  notes          String?
+  recordedById   String
+  createdAt      DateTime @default(now())
+
+  salaryRecord       SalaryRecord        @relation(fields: [salaryRecordId], references: [id], onDelete: Cascade)
+  branch             Branch              @relation(fields: [branchId], references: [id])
+  recordedBy         User                @relation("SalaryRecorder", fields: [recordedById], references: [id])
+  accountTransaction AccountTransaction?
+
+  @@index([branchId, paymentDate])
+}
+
+model ExpenseCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  section   String   // GENERAL_EXPENSE, MAINTENANCE_EXPENSE, OTHER_INCOME, OTHER_EXPENSE
+  createdAt DateTime @default(now())
+
+  transactions AccountTransaction[]
+}
+
+model AccountTransaction {
+  id                    String   @id @default(cuid())
+  branchId              String
+  section               String   // FEE_INCOME, STAFF_SALARY, ADMIN_SALARY, GENERAL_EXPENSE, MAINTENANCE_EXPENSE, OTHER_INCOME, OTHER_EXPENSE
+  direction             String   // INCOME, EXPENSE
+  title                 String
+  categoryId            String?
+  categoryLabel         String?
+  amount                Float
+  transactionDate       DateTime
+  year                  Int
+  month                 Int      // 1..12
+  paymentMethod         String   // CASH, UPI, BANK_TRANSFER, OTHER
+  description           String?
+  receiptFileId         String?
+  linkedFeePaymentId    String?  @unique
+  linkedSalaryPaymentId String?  @unique
+  createdById           String
+  status                String   @default("CONFIRMED") // CONFIRMED, VOID
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  branch              Branch           @relation(fields: [branchId], references: [id])
+  category            ExpenseCategory? @relation(fields: [categoryId], references: [id])
+  receiptFile         UploadedFile?    @relation("TransactionReceipt", fields: [receiptFileId], references: [id])
+  linkedFeePayment    FeePayment?      @relation(fields: [linkedFeePaymentId], references: [id])
+  linkedSalaryPayment SalaryPayment?   @relation(fields: [linkedSalaryPaymentId], references: [id])
+  createdBy           User             @relation("TransactionCreator", fields: [createdById], references: [id])
+
+  @@index([branchId, year, month, direction])
+  @@index([section])
+}
+
+model MonthlyBalance {
+  id                  String   @id @default(cuid())
+  branchId            String
+  year                Int
+  month               Int      // 1..12
+  openingBalance      Float    @default(0)
+  feeIncome           Float    @default(0)
+  otherIncome         Float    @default(0)
+  totalIncome         Float    @default(0)
+  salaryExpenses      Float    @default(0)
+  generalExpenses     Float    @default(0)
+  maintenanceExpenses Float    @default(0)
+  otherExpenses       Float    @default(0)
+  totalExpenses       Float    @default(0)
+  netMonthlyBalance   Float    @default(0)
+  closingBalance      Float    @default(0)
+  updatedAt           DateTime @updatedAt
+
+  branch Branch @relation(fields: [branchId], references: [id])
+
+  @@unique([branchId, year, month])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  branchId  String?
+  type      String   // FEE_DUE, FEE_OVERDUE, PAYMENT_SUCCESS, ATTENDANCE_UPDATE, SALARY_PAID, SALARY_PENDING, REGISTRATION, APPROVAL, COURSE, SYSTEM
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model RolePermission {
+  id         String   @id @default(cuid())
+  role       String?  // FOUNDER, ADMIN, STAFF, STUDENT
+  category   String?  // TEACHING, ADMINISTRATION, MANAGING, ACCOUNTING
+  userId     String?
+  permission String
+  granted    Boolean  @default(true)
+  updatedAt  DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([role, category])
+  @@index([userId])
+}
+
+model UserApproval {
+  id          String    @id @default(cuid())
+  userId      String
+  branchId    String?
+  requestedAt DateTime  @default(now())
+  status      String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  decidedById String?
+  decidedAt   DateTime?
+  notes       String?
+
+  user      User  @relation("ApprovalSubject", fields: [userId], references: [id], onDelete: Cascade)
+  decidedBy User? @relation("ApprovalDecider", fields: [decidedById], references: [id])
+
+  @@index([status, branchId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  branchId   String?
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  actor  User?   @relation(fields: [actorId], references: [id])
+  branch Branch? @relation(fields: [branchId], references: [id])
+
+  @@index([branchId, createdAt])
+  @@index([entityType, entityId])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  rememberMe Boolean  @default(false)
+  expiresAt  DateTime
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model OtpVerification {
+  id        String    @id @default(cuid())
+  phone     String
+  purpose   String    // FOUNDER_SIGNUP, FOUNDER_RECOVERY
+  codeHash  String
+  expiresAt DateTime
+  attempts  Int       @default(0)
+  verified  Boolean   @default(false)
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([phone, purpose, expiresAt])
+}
+
+model PasskeyCredential {
+  id           String   @id @default(cuid())
+  userId       String
+  credentialId String   @unique
+  publicKey    String   // base64url encoded
+  counter      Int      @default(0)
+  transports   String?  // JSON array string
+  deviceName   String   @default("Passkey Device")
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model WebAuthnChallenge {
+  id        String   @id @default(cuid())
+  challenge String   @unique
+  userId    String?
+  purpose   String   // REGISTER, LOGIN
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}

@@ -1,0 +1,255 @@
+import { NextRequest } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { assertBranchAccess, requirePermission, requireSession } from '@/lib/auth';
+import { AppError, handleApiError, jsonOk } from '@/lib/api-helpers';
+import { attendanceBatchSchema } from '@/lib/validation';
+import { createNotification } from '@/lib/notifications';
+import { logAudit } from '@/lib/audit';
+
+export async function GET(req: NextRequest) {
+  try {
+    const user = await requireSession();
+    requirePermission(user, 'MANAGE_ATTENDANCE');
+
+    const sp = req.nextUrl.searchParams;
+    const branchIdParam = sp.get('branchId');
+    const date = sp.get('date');
+    const courseId = sp.get('courseId');
+    const userRole = sp.get('userRole') ?? 'STUDENT';
+    const category = sp.get('category');
+
+    const branchId =
+      user.role === 'FOUNDER' || user.permissions.has('VIEW_ALL_BRANCHES')
+        ? branchIdParam && branchIdParam !== 'ALL'
+          ? branchIdParam
+          : user.branchId
+        : user.branchId;
+
+    if (!branchId) throw new AppError('Select a branch to load attendance roster.', 400);
+    assertBranchAccess(user, branchId);
+
+    // Fetch roster
+    let roster: Array<{
+      userId: string;
+      fullName: string;
+      registerNumber: string | null;
+      photoFileId: string | null;
+      subtitle: string;
+      courseId: string | null;
+      currentStatus: string;
+      notes: string | null;
+      markedByName: string | null;
+      updatedAt: Date | null;
+    }> = [];
+
+    const existingRecords = date
+      ? await prisma.attendanceRecord.findMany({
+          where: { branchId, date, userRole },
+          include: { marker: { select: { fullName: true } } },
+        })
+      : [];
+    const byUser = new Map(existingRecords.map((r) => [r.userId, r]));
+
+    if (userRole === 'STUDENT') {
+      const students = await prisma.studentProfile.findMany({
+        where: {
+          branchId,
+          ...(courseId && courseId !== 'ALL' ? { courseId } : {}),
+          user: { status: 'ACTIVE' },
+        },
+        include: {
+          course: { select: { name: true } },
+          user: { select: { id: true, fullName: true, registerNumber: true, photoFileId: true } },
+        },
+        orderBy: { user: { fullName: 'asc' } },
+      });
+
+      roster = students.map((s) => {
+        const rec = byUser.get(s.user.id);
+        return {
+          userId: s.user.id,
+          fullName: s.user.fullName,
+          registerNumber: s.user.registerNumber,
+          photoFileId: s.user.photoFileId,
+          subtitle: s.course.name,
+          courseId: s.courseId,
+          currentStatus: rec?.status ?? 'NOT_MARKED',
+          notes: rec?.notes ?? null,
+          markedByName: rec?.marker.fullName ?? null,
+          updatedAt: rec?.updatedAt ?? null,
+        };
+      });
+    } else if (userRole === 'STAFF') {
+      const staff = await prisma.staffProfile.findMany({
+        where: {
+          branchId,
+          ...(category && category !== 'ALL' ? { category } : {}),
+          user: { status: 'ACTIVE' },
+        },
+        include: {
+          user: { select: { id: true, fullName: true, registerNumber: true, photoFileId: true } },
+        },
+        orderBy: { user: { fullName: 'asc' } },
+      });
+
+      roster = staff.map((s) => {
+        const rec = byUser.get(s.user.id);
+        return {
+          userId: s.user.id,
+          fullName: s.user.fullName,
+          registerNumber: s.user.registerNumber,
+          photoFileId: s.user.photoFileId,
+          subtitle: s.category,
+          courseId: null,
+          currentStatus: rec?.status ?? 'NOT_MARKED',
+          notes: rec?.notes ?? null,
+          markedByName: rec?.marker.fullName ?? null,
+          updatedAt: rec?.updatedAt ?? null,
+        };
+      });
+    } else if (userRole === 'ADMIN') {
+      const admins = await prisma.adminProfile.findMany({
+        where: { branchId, user: { status: 'ACTIVE' } },
+        include: {
+          user: { select: { id: true, fullName: true, registerNumber: true, photoFileId: true } },
+        },
+      });
+      roster = admins.map((a) => {
+        const rec = byUser.get(a.user.id);
+        return {
+          userId: a.user.id,
+          fullName: a.user.fullName,
+          registerNumber: a.user.registerNumber,
+          photoFileId: a.user.photoFileId,
+          subtitle: 'Branch Admin',
+          courseId: null,
+          currentStatus: rec?.status ?? 'NOT_MARKED',
+          notes: rec?.notes ?? null,
+          markedByName: rec?.marker.fullName ?? null,
+          updatedAt: rec?.updatedAt ?? null,
+        };
+      });
+    }
+
+    // Recent attendance audit corrections
+    const recentAudits = await prisma.attendanceAuditLog.findMany({
+      where: { record: { branchId } },
+      include: {
+        changedBy: { select: { fullName: true } },
+        record: { include: { user: { select: { fullName: true, registerNumber: true } } } },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+
+    return jsonOk({ branchId, date, userRole, roster, recentAudits });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await requireSession();
+    requirePermission(user, 'MANAGE_ATTENDANCE');
+
+    const parsed = attendanceBatchSchema.parse(await req.json());
+    assertBranchAccess(user, parsed.branchId);
+
+    // Prevent users from marking their OWN attendance
+    const selfEntry = parsed.entries.find((e) => e.userId === user.id);
+    if (selfEntry && user.role !== 'FOUNDER') {
+      throw new AppError('You cannot mark or modify your own attendance.', 403, 'SELF_ATTENDANCE_FORBIDDEN');
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      let saved = 0;
+      let corrected = 0;
+
+      for (const entry of parsed.entries) {
+        const existing = await tx.attendanceRecord.findUnique({
+          where: { userId_date: { userId: entry.userId, date: parsed.date } },
+        });
+
+        if (existing) {
+          if (existing.status !== entry.status || (entry.notes ?? null) !== existing.notes) {
+            await tx.attendanceAuditLog.create({
+              data: {
+                attendanceRecordId: existing.id,
+                previousStatus: existing.status,
+                newStatus: entry.status,
+                reason: parsed.reason ?? 'Attendance corrected',
+                changedById: user.id,
+              },
+            });
+            await tx.attendanceRecord.update({
+              where: { id: existing.id },
+              data: {
+                status: entry.status,
+                notes: entry.notes ?? null,
+                markedById: user.id,
+              },
+            });
+            corrected++;
+            await createNotification(
+              {
+                userId: entry.userId,
+                branchId: parsed.branchId,
+                type: 'ATTENDANCE_UPDATE',
+                title: 'Attendance Updated',
+                message: `Your attendance for ${parsed.date} was updated to ${entry.status}.`,
+                link: parsed.userRole === 'STUDENT' ? '/dashboard/student?tab=attendance' : '/dashboard/staff?tab=attendance',
+              },
+              tx
+            );
+          }
+        } else {
+          await tx.attendanceRecord.create({
+            data: {
+              userId: entry.userId,
+              userRole: parsed.userRole,
+              branchId: parsed.branchId,
+              courseId: parsed.courseId ?? null,
+              date: parsed.date,
+              status: entry.status,
+              notes: entry.notes ?? null,
+              markedById: user.id,
+            },
+          });
+          saved++;
+          await createNotification(
+            {
+              userId: entry.userId,
+              branchId: parsed.branchId,
+              type: 'ATTENDANCE_UPDATE',
+              title: 'Attendance Marked',
+              message: `Your attendance for ${parsed.date} is marked as ${entry.status}.`,
+              link: parsed.userRole === 'STUDENT' ? '/dashboard/student?tab=attendance' : '/dashboard/staff?tab=attendance',
+            },
+            tx
+          );
+        }
+      }
+
+      await logAudit(
+        {
+          actorId: user.id,
+          branchId: parsed.branchId,
+          action: 'ATTENDANCE_SAVED',
+          entityType: 'AttendanceRecord',
+          details: { date: parsed.date, userRole: parsed.userRole, saved, corrected },
+        },
+        tx
+      );
+
+      return { saved, corrected };
+    });
+
+    return jsonOk({
+      ...result,
+      message: `Attendance saved (${result.saved} new, ${result.corrected} updated).`,
+    });
+  } catch (err) {
+    return handleApiError(err);
+  }
+}

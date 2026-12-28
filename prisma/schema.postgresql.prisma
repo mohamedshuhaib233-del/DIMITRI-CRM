@@ -1,0 +1,16 @@
+// Production PostgreSQL / Supabase reference schema.
+// To deploy on PostgreSQL: copy this datasource block into prisma/schema.prisma
+// (or run: prisma db push --schema=prisma/schema.postgresql.prisma after updating models).
+//
+// generator client {
+//   provider = "prisma-client-js"
+// }
+//
+// datasource db {
+//   provider = "postgresql"
+//   url      = env("DATABASE_URL")
+// }
+//
+// Note: Every model in prisma/schema.prisma uses standard ANSI-compatible types
+// (String, Int, Float, Boolean, DateTime) with no SQLite-only syntax, so switching
+// provider = "sqlite" to provider = "postgresql" works seamlessly.

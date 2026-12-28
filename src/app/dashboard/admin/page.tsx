@@ -1,0 +1,340 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Banknote,
+  Bell,
+  BookOpen,
+  Briefcase,
+  CalendarCheck,
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  GraduationCap,
+  LayoutDashboard,
+  Settings,
+  User as UserIcon,
+  Users,
+} from 'lucide-react';
+import { AppShell, type ClientUser, type NavItem } from '@/components/layout/AppShell';
+import { StatCard } from '@/components/ui/StatCard';
+import { StatusBadge } from '@/components/ui/StatusBadge';
+import { Avatar } from '@/components/ui/Avatar';
+import { AttendanceCalendar } from '@/components/ui/AttendanceCalendar';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { NotificationsPanel } from '@/components/shared/NotificationsPanel';
+import { ProfileSettingsView } from '@/components/shared/ProfileSettingsView';
+import { CoursesModule } from '@/components/modules/CoursesModule';
+import { StudentsModule } from '@/components/modules/StudentsModule';
+import { StaffsModule } from '@/components/modules/StaffsModule';
+import { AttendanceModule } from '@/components/modules/AttendanceModule';
+import { FeeManagementModule } from '@/components/modules/FeeManagementModule';
+import { SalaryManagementModule } from '@/components/modules/SalaryManagementModule';
+import { AccountBookModule } from '@/components/modules/AccountBookModule';
+import { formatDateIST, formatINR, getNowISTParts } from '@/lib/constants';
+
+export default function AdminDashboardPage() {
+  const router = useRouter();
+  const now = getNowISTParts();
+  const [user, setUser] = useState<ClientUser | null>(null);
+  const [branches, setBranches] = useState<Array<{ id: string; name: string }>>([]);
+  const [overview, setOverview] = useState<any>(null);
+  const [personal, setPersonal] = useState<any>(null);
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [selectedCourseForStudents, setSelectedCourseForStudents] = useState<string | null>(null);
+  const [salaryYear, setSalaryYear] = useState(now.year);
+  const [attYear, setAttYear] = useState(now.year);
+  const [attMonth, setAttMonth] = useState(now.month);
+  const [loading, setLoading] = useState(true);
+
+  const loadAll = async (sYear = salaryYear, aYear = attYear, aMonth = attMonth) => {
+    try {
+      const [sRes, bRes] = await Promise.all([fetch('/api/auth/session'), fetch('/api/branches')]);
+      const sJson = await sRes.json();
+      const bJson = await bRes.json();
+      if (!sJson.ok || !sJson.data.user) {
+        router.push('/login');
+        return;
+      }
+      if (sJson.data.user.role !== 'ADMIN') {
+        router.push('/dashboard');
+        return;
+      }
+      setUser(sJson.data.user);
+      if (bJson.ok) setBranches(bJson.data);
+
+      const [oRes, pRes] = await Promise.all([
+        fetch('/api/dashboard/admin'),
+        fetch(`/api/dashboard/staff?year=${sYear}&attYear=${aYear}&month=${aMonth}`),
+      ]);
+      const oJson = await oRes.json();
+      const pJson = await pRes.json();
+      if (oJson.ok) setOverview(oJson.data);
+      if (pJson.ok) setPersonal(pJson.data);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadAll();
+  }, []);
+
+  if (loading || !user || !overview) {
+    return (
+      <div className="min-h-screen bg-cream-off flex items-center justify-center">
+        <LoadingSpinner label="Loading Admin Dashboard..." />
+      </div>
+    );
+  }
+
+  const perms = new Set(user.permissions);
+  const navItems: NavItem[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'profile', label: 'My Profile', icon: UserIcon },
+    { id: 'my-attendance', label: 'My Attendance', icon: CalendarCheck },
+    { id: 'my-salary', label: 'My Salary', icon: Banknote },
+    { id: 'students', label: 'Students', icon: GraduationCap },
+    { id: 'staffs', label: 'Staffs', icon: Briefcase },
+    { id: 'courses', label: 'Courses', icon: BookOpen },
+    { id: 'attendance', label: 'Attendance Management', icon: CalendarCheck },
+    { id: 'fees', label: 'Fee Management', icon: CreditCard },
+    { id: 'salaries', label: 'Salary Management', icon: Banknote },
+    ...(perms.has('VIEW_ACCOUNT_BOOK') ? [{ id: 'account-book', label: 'Account Book', icon: BookOpen }] : []),
+    ...(perms.has('VIEW_REPORTS') ? [{ id: 'reports', label: 'Reports', icon: FileText }] : []),
+    { id: 'notifications', label: 'Notifications', icon: Bell },
+    { id: 'settings', label: 'Settings', icon: Settings },
+  ];
+
+  const st = overview.stats;
+
+  return (
+    <AppShell
+      user={user}
+      navItems={navItems}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      title={`Admin Portal · ${overview.branch?.name ?? ''} Branch`}
+    >
+      {activeTab === 'dashboard' && (
+        <div className="space-y-6">
+          <div>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-olive">
+              {overview.branch?.name} Branch Overview
+            </h1>
+            <p className="text-xs text-ink-secondary">Real-time branch operations, attendance, fees, and salaries</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <StatCard label="Total Students" value={st.totalStudents} icon={GraduationCap} onClick={() => setActiveTab('students')} />
+            <StatCard label="Total Staff" value={st.totalStaff} icon={Users} onClick={() => setActiveTab('staffs')} />
+            <StatCard
+              label="Today's Student Attendance"
+              value={`${st.todayStudentAttendance.present} / ${st.todayStudentAttendance.totalMarked}`}
+              subtitle={`${st.todayStudentAttendance.absent} absent · ${st.todayStudentAttendance.leave} leave`}
+              icon={CalendarCheck}
+              tone="success"
+              onClick={() => setActiveTab('attendance')}
+            />
+            <StatCard
+              label="Today's Staff Attendance"
+              value={`${st.todayStaffAttendance.present} / ${st.todayStaffAttendance.totalMarked}`}
+              subtitle={`${st.todayStaffAttendance.absent} absent · ${st.todayStaffAttendance.leave} leave`}
+              icon={CalendarCheck}
+              onClick={() => setActiveTab('attendance')}
+            />
+            <StatCard
+              label="Pending Student Fees"
+              value={formatINR(st.pendingStudentFees)}
+              subtitle={`${st.overdueFeesCount} overdue items`}
+              icon={CreditCard}
+              tone="warning"
+              onClick={() => setActiveTab('fees')}
+            />
+            <StatCard
+              label="Fees Collected This Month"
+              value={formatINR(st.feesCollectedThisMonth)}
+              icon={CreditCard}
+              tone="success"
+              onClick={() => setActiveTab('fees')}
+            />
+            <StatCard
+              label="Pending Salaries"
+              value={st.pendingSalaries}
+              subtitle="Employees awaiting payout this month"
+              icon={Banknote}
+              tone={st.pendingSalaries > 0 ? 'warning' : 'success'}
+              onClick={() => setActiveTab('salaries')}
+            />
+            <StatCard
+              label="Active Courses"
+              value={st.activeCourses}
+              icon={BookOpen}
+              onClick={() => setActiveTab('courses')}
+            />
+          </div>
+
+          <div className="dd-card p-5">
+            <h3 className="text-sm font-bold text-olive mb-3">Recent Registrations in {overview.branch?.name}</h3>
+            <div className="divide-y divide-border-olive/60">
+              {overview.recentRegistrations.map((r: any) => (
+                <div key={r.id} className="py-3 flex items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-3">
+                    <Avatar name={r.fullName} photoFileId={r.photoFileId} size="sm" />
+                    <div>
+                      <p className="font-semibold text-ink">{r.fullName}</p>
+                      <p className="text-ink-secondary">{r.registerNumber} · {r.role}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-ink-secondary hidden sm:inline">{formatDateIST(r.createdAt)}</span>
+                    <StatusBadge status={r.status} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'my-attendance' && personal && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <StatCard label="Today" value={personal.attendance.todayStatus.replace('_', ' ')} icon={CalendarCheck} />
+            <StatCard label="Present" value={personal.attendance.overall.present} icon={CalendarCheck} tone="success" />
+            <StatCard label="Leave" value={personal.attendance.overall.leave} icon={CalendarCheck} tone="warning" />
+            <StatCard label="Attendance %" value={`${personal.attendance.overall.percentage}%`} icon={CalendarCheck} />
+          </div>
+          <AttendanceCalendar
+            year={attYear}
+            month={attMonth}
+            records={personal.attendance.records}
+            onMonthChange={(y, m) => {
+              setAttYear(y);
+              setAttMonth(m);
+              loadAll(salaryYear, y, m);
+            }}
+          />
+        </div>
+      )}
+
+      {activeTab === 'my-salary' && personal && (
+        <div className="dd-card p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold text-olive">My Monthly Salary ({salaryYear})</h2>
+            <select
+              value={salaryYear}
+              onChange={(e) => {
+                const y = Number(e.target.value);
+                setSalaryYear(y);
+                loadAll(y, attYear, attMonth);
+              }}
+              className="dd-input w-32 py-2 text-xs"
+            >
+              {[now.year - 1, now.year, now.year + 1].map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="bg-cream-off border-b border-border-olive text-[11px] font-bold uppercase text-ink-secondary">
+                  <th className="py-3 px-4">Month</th>
+                  <th className="py-3 px-4">Amount</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4">Paid Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-olive/50">
+                {personal.salary.months.map((m: any) => (
+                  <tr key={m.month}>
+                    <td className="py-3 px-4 font-semibold">{m.monthLabel}</td>
+                    <td className="py-3 px-4">{formatINR(m.amount)}</td>
+                    <td className="py-3 px-4">
+                      {m.status === 'PAID' ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-status-success">
+                          <CheckCircle2 className="h-4 w-4" /> Paid
+                        </span>
+                      ) : (
+                        <StatusBadge status="PENDING" />
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-ink-secondary">{m.paidDate ? formatDateIST(m.paidDate) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'students' && (
+        <StudentsModule
+          branchIdFilter={user.branchId ?? undefined}
+          initialCourseId={selectedCourseForStudents}
+        />
+      )}
+
+      {activeTab === 'staffs' && <StaffsModule branchIdFilter={user.branchId ?? undefined} />}
+
+      {activeTab === 'courses' && (
+        <CoursesModule
+          branchIdFilter={user.branchId ?? undefined}
+          branches={branches}
+          canManage={perms.has('MANAGE_COURSES')}
+          onViewCourseStudents={(cid) => {
+            setSelectedCourseForStudents(cid);
+            setActiveTab('students');
+          }}
+        />
+      )}
+
+      {activeTab === 'attendance' && (
+        <AttendanceModule
+          branches={branches}
+          defaultBranchId={user.branchId ?? ''}
+          canSwitchBranch={false}
+        />
+      )}
+
+      {activeTab === 'fees' && (
+        <FeeManagementModule branchIdFilter={user.branchId ?? undefined} canManage={perms.has('MANAGE_FEES')} />
+      )}
+
+      {activeTab === 'salaries' && (
+        <SalaryManagementModule
+          branchIdFilter={user.branchId ?? undefined}
+          canManage={perms.has('MANAGE_SALARIES')}
+          currentUserId={user.id}
+        />
+      )}
+
+      {(activeTab === 'account-book' || activeTab === 'reports') && perms.has('VIEW_ACCOUNT_BOOK') && (
+        <AccountBookModule
+          branches={branches}
+          defaultBranchId={user.branchId ?? ''}
+          canSwitchBranch={false}
+          canManage={perms.has('MANAGE_ACCOUNT_BOOK')}
+          canExport={perms.has('EXPORT_REPORTS')}
+        />
+      )}
+
+      {activeTab === 'notifications' && <NotificationsPanel />}
+
+      {(activeTab === 'profile' || activeTab === 'settings') && (
+        <ProfileSettingsView
+          user={user}
+          mode={activeTab === 'profile' ? 'profile' : 'settings'}
+          onUpdated={() => loadAll()}
+          extraProfile={{
+            dateOfBirth: personal?.profile?.dateOfBirth,
+            createdAt: personal?.profile?.createdAt,
+            status: personal?.profile?.status ?? 'ACTIVE',
+          }}
+        />
+      )}
+    </AppShell>
+  );
+}
