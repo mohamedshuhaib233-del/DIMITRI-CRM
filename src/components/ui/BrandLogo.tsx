@@ -8,7 +8,7 @@ interface BrandLogoProps {
   showSubtitle?: boolean;
 }
 
-export function BrandLogo({ variant = 'dark', size = 'md', showSubtitle = true }: BrandLogoProps) {
+export function BrandLogo({ variant = 'dark', size = 'md', showSubtitle = false }: BrandLogoProps) {
   const isLight = variant === 'light';
   const src = isLight ? '/images/dimitri-logo-cream.png' : '/images/dimitri-logo-olive.png';
   const heightClass =
@@ -25,7 +25,7 @@ export function BrandLogo({ variant = 'dark', size = 'md', showSubtitle = true }
         alt="DIMITRI DESIGN SCHOOL"
         className={`${heightClass} w-auto object-contain block`}
       />
-      {showSubtitle && size === 'lg' && (
+      {showSubtitle && (
         <span
           className={`text-[10px] font-medium uppercase tracking-[0.22em] mt-1.5 ${
             isLight ? 'text-cream/80' : 'text-ink-secondary'

@@ -12,7 +12,7 @@ interface BrandLogoProps {
 export function BrandLogo({
   variant = 'dark',
   size = 'md',
-  showSubtitle = true,
+  showSubtitle = false,
   align = 'left',
 }: BrandLogoProps) {
   const isLight = variant === 'light';
