@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -44,6 +44,7 @@ model UploadedFile {
   category     String   // PROFILE_PHOTO, EXPENSE_RECEIPT
   ownerUserId  String?
   branchId     String?
+  dataBase64   String?
   createdAt    DateTime @default(now())
 
   userPhotos        User[]               @relation("UserProfilePhoto")

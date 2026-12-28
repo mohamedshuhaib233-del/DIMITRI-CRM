@@ -22,7 +22,9 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
       }
     }
 
-    const buffer = await readStoredFile(file.storedName);
+    const buffer = file.dataBase64
+      ? Buffer.from(file.dataBase64, 'base64')
+      : await readStoredFile(file.storedName);
     return new NextResponse(new Uint8Array(buffer), {
       status: 200,
       headers: {

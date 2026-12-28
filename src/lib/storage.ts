@@ -77,12 +77,20 @@ export async function saveUploadedFile(params: {
     throw new AppError('File content does not match its declared file type.', 400);
   }
 
-  const dir = getStorageDir();
-  await fs.mkdir(dir, { recursive: true });
+  const useDatabaseStorage =
+    Boolean(process.env.VERCEL) || (process.env.STORAGE_DRIVER ?? '').toLowerCase() === 'database';
 
   const storedName = `${crypto.randomUUID()}${ext}`;
-  const safePath = path.join(dir, path.basename(storedName));
-  await fs.writeFile(safePath, buffer);
+  let dataBase64: string | null = null;
+
+  if (useDatabaseStorage) {
+    dataBase64 = buffer.toString('base64');
+  } else {
+    const dir = getStorageDir();
+    await fs.mkdir(dir, { recursive: true });
+    const safePath = path.join(dir, path.basename(storedName));
+    await fs.writeFile(safePath, buffer);
+  }
 
   const record = await prisma.uploadedFile.create({
     data: {
@@ -93,6 +101,7 @@ export async function saveUploadedFile(params: {
       category,
       ownerUserId: ownerUserId ?? null,
       branchId: branchId ?? null,
+      dataBase64,
     },
   });
 
