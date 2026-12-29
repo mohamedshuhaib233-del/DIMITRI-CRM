@@ -42,6 +42,7 @@ export default function StaffDashboardPage() {
   const [user, setUser] = useState<ClientUser | null>(null);
   const [branches, setBranches] = useState<Array<{ id: string; name: string }>>([]);
   const [data, setData] = useState<any>(null);
+  const [branchStudents, setBranchStudents] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [salaryYear, setSalaryYear] = useState(now.year);
   const [attYear, setAttYear] = useState(now.year);
@@ -64,9 +65,16 @@ export default function StaffDashboardPage() {
       setUser(sJson.data.user);
       if (bJson.ok) setBranches(bJson.data);
 
-      const dRes = await fetch(`/api/dashboard/staff?year=${sYear}&attYear=${aYear}&month=${aMonth}`);
+      const [dRes, stRes] = await Promise.all([
+        fetch(`/api/dashboard/staff?year=${sYear}&attYear=${aYear}&month=${aMonth}`),
+        fetch('/api/students'),
+      ]);
       const dJson = await dRes.json();
       if (dJson.ok) setData(dJson.data);
+      if (stRes.ok) {
+        const stJson = await stRes.json();
+        if (stJson.ok) setBranchStudents(stJson.data);
+      }
     } finally {
       setLoading(false);
     }
@@ -159,7 +167,91 @@ export default function StaffDashboardPage() {
               icon={Banknote}
               onClick={() => setActiveTab('salary')}
             />
-            <StatCard label="Staff Category" value={catLabel} subtitle={data.profile.branch?.name} icon={Briefcase} />
+            <StatCard
+              label="Branch Students"
+              value={branchStudents.length}
+              subtitle={`${data.profile.branch?.name ?? ''} Branch`}
+              icon={GraduationCap}
+              onClick={() => setActiveTab('students')}
+            />
+          </div>
+
+          {/* Live Students List on Staff Home Page */}
+          <div className="dd-card overflow-hidden">
+            <div className="px-5 py-4 bg-cream-off border-b border-border-olive flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-olive flex items-center gap-2">
+                  <GraduationCap className="h-4 w-4" />
+                  Students List — {data.profile.branch?.name} Branch ({branchStudents.length})
+                </h2>
+                <p className="text-xs text-ink-secondary">View student course, attendance, and fee status</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('students')}
+                className="dd-btn-secondary text-xs py-1.5 px-3"
+              >
+                Open Full Students View
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary bg-cream-off/50">
+                    <th className="py-3 px-4">Student</th>
+                    <th className="py-3 px-3">Register No</th>
+                    <th className="py-3 px-3">Course</th>
+                    <th className="py-3 px-3">Attendance</th>
+                    <th className="py-3 px-3">Fee Status</th>
+                    <th className="py-3 px-4 text-right">Details</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-olive/50">
+                  {branchStudents.map((s) => (
+                    <tr key={s.id} className="hover:bg-cream-off/60">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <Avatar name={s.fullName} photoFileId={s.photoFileId} size="sm" />
+                          <span className="font-semibold text-ink">{s.fullName}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{s.registerNumber}</td>
+                      <td className="py-3 px-3 text-xs">{s.course?.name}</td>
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-1.5">
+                          <StatusBadge status={s.todayAttendance} />
+                          <span className="text-[11px] text-ink-secondary">({s.attendancePercentage}%)</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="flex items-center gap-1.5">
+                          <StatusBadge status={s.feeStatus} />
+                          {s.balanceFee > 0 && (
+                            <span className="text-[11px] text-ink-secondary">Bal {formatINR(s.balanceFee)}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('students')}
+                          className="dd-btn-secondary py-1.5 px-3 text-xs"
+                        >
+                          View Details
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {branchStudents.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-xs text-ink-secondary">
+                        No students enrolled in this branch yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <AttendanceCalendar
