@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Building2, ArrowRight, MapPin } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import { BrandLogo } from '@/components/ui/BrandLogo';
+import { BrandSplash } from '@/components/ui/BrandSplash';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,7 @@ export default async function LandingPage() {
   }
 
   return (
+    <BrandSplash durationMs={2000}>
     <div className="min-h-screen flex flex-col bg-cream">
       {/* Header */}
       <header className="w-full border-b border-border-olive bg-cream-off/90 backdrop-blur">
@@ -96,5 +98,6 @@ export default async function LandingPage() {
         &copy; {new Date().getFullYear()} DIMITRI DESIGN · Education Management System · Nilambur · Calicut · Edakkara
       </footer>
     </div>
+    </BrandSplash>
   );
 }
