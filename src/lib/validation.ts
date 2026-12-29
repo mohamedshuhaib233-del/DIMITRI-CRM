@@ -23,6 +23,7 @@ export const founderVerifySchema = z.object({
 
 export const adminSignupSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name is required').max(120),
+  phone: z.string().trim().min(10, 'Enter a valid 10-digit mobile number').max(20),
   dateOfBirth: z.string().min(1, 'Date of birth is required'),
   registerNumber: z.string().trim().min(2, 'Register number is required').max(40),
   branchId: z.string().min(1, 'Branch selection is required'),
@@ -36,6 +37,7 @@ export const adminSignupSchema = z.object({
 
 export const staffSignupSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name is required').max(120),
+  phone: z.string().trim().min(10, 'Enter a valid 10-digit mobile number').max(20),
   dateOfBirth: z.string().min(1, 'Date of birth is required'),
   registerNumber: z.string().trim().min(2, 'Register number is required').max(40),
   branchId: z.string().min(1, 'Branch selection is required'),
@@ -50,6 +52,7 @@ export const staffSignupSchema = z.object({
 
 export const studentSignupSchema = z.object({
   fullName: z.string().trim().min(2, 'Full name is required').max(120),
+  phone: z.string().trim().min(10, 'Enter a valid 10-digit mobile number').max(20),
   dateOfBirth: z.string().min(1, 'Date of birth is required'),
   registerNumber: z.string().trim().min(2, 'Register number is required').max(40),
   branchId: z.string().min(1, 'Branch selection is required'),
@@ -66,6 +69,16 @@ export const studentSignupSchema = z.object({
 }).refine((d) => new Date(d.courseEndDate) > new Date(d.courseStartDate), {
   message: 'Course end date must be after start date',
   path: ['courseEndDate'],
+});
+
+export const otpLoginInitiateSchema = z.object({
+  phone: z.string().trim().min(10, 'Enter a valid 10-digit mobile number').max(20),
+});
+
+export const otpLoginVerifySchema = z.object({
+  phone: z.string().trim().min(10, 'Enter a valid mobile number').max(20),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  rememberMe: z.boolean().optional().default(true),
 });
 
 export const loginSchema = z.discriminatedUnion('role', [

@@ -11,7 +11,9 @@ import {
   EyeOff,
   Fingerprint,
   GraduationCap,
+  KeyRound,
   Shield,
+  Smartphone,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { BackButton } from '@/components/ui/BackButton';
@@ -31,8 +33,23 @@ function LoginFormContent() {
   const initialBranchId = searchParams.get('branchId') ?? '';
 
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [loginMode, setLoginMode] = useState<'OTP' | 'PASSWORD'>('OTP');
   const [role, setRole] = useState<UserRole>('STUDENT');
   const [branchId, setBranchId] = useState(initialBranchId);
+
+  // OTP Login state
+  const [otpPhone, setOtpPhone] = useState('');
+  const [otpStep, setOtpStep] = useState<'PHONE' | 'OTP'>('PHONE');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpDevCode, setOtpDevCode] = useState<string | null>(null);
+  const [otpAccountInfo, setOtpAccountInfo] = useState<{
+    normalizedPhone: string;
+    fullName: string;
+    role: string;
+    branchName: string;
+  } | null>(null);
+  const [otpRememberMe, setOtpRememberMe] = useState(true);
+  const [otpLoading, setOtpLoading] = useState(false);
 
   const [phone, setPhone] = useState('');
   const [fullName, setFullName] = useState('');
@@ -66,6 +83,60 @@ function LoginFormContent() {
         }
       });
   }, [branchId]);
+
+  const handleOtpInitiate = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setOtpLoading(true);
+    setError(null);
+    setOtpDevCode(null);
+    try {
+      const res = await fetch('/api/auth/login/otp/initiate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: otpPhone }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || 'Could not send OTP.');
+      setOtpAccountInfo({
+        normalizedPhone: json.data.normalizedPhone,
+        fullName: json.data.fullName,
+        role: json.data.role,
+        branchName: json.data.branchName,
+      });
+      if (json.data.devOtp) setOtpDevCode(json.data.devOtp);
+      setOtpCode('');
+      setOtpStep('OTP');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send OTP.');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  const handleOtpVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setOtpLoading(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/auth/login/otp/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: otpAccountInfo?.normalizedPhone ?? otpPhone,
+          otp: otpCode,
+          rememberMe: otpRememberMe,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || 'OTP verification failed.');
+      router.push(json.data.redirectTo);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'OTP verification failed.');
+    } finally {
+      setOtpLoading(false);
+    }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,11 +246,203 @@ function LoginFormContent() {
     <div className="max-w-xl w-full dd-card p-6 sm:p-8">
       <div className="text-center mb-6">
         <h1 className="font-serif text-3xl font-bold text-olive">Portal Login</h1>
-        <p className="text-xs text-ink-secondary mt-1">Select your role to sign in to DIMITRI DESIGN</p>
+        <p className="text-xs text-ink-secondary mt-1">
+          Sign in to DIMITRI DESIGN using your mobile number &amp; OTP or password
+        </p>
       </div>
 
-      {/* 4 Role Options */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
+      {/* Login Mode Toggle */}
+      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-cream-off border border-border-olive mb-6">
+        <button
+          type="button"
+          onClick={() => {
+            setLoginMode('OTP');
+            setError(null);
+          }}
+          className={`flex items-center justify-center gap-2 rounded-lg py-2.5 px-3 text-xs font-semibold transition-all ${
+            loginMode === 'OTP'
+              ? 'bg-olive text-cream shadow-sm'
+              : 'text-olive hover:bg-olive-light'
+          }`}
+        >
+          <Smartphone className="h-4 w-4" />
+          Phone + OTP Login
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setLoginMode('PASSWORD');
+            setError(null);
+          }}
+          className={`flex items-center justify-center gap-2 rounded-lg py-2.5 px-3 text-xs font-semibold transition-all ${
+            loginMode === 'PASSWORD'
+              ? 'bg-olive text-cream shadow-sm'
+              : 'text-olive hover:bg-olive-light'
+          }`}
+        >
+          <KeyRound className="h-4 w-4" />
+          Password Login
+        </button>
+      </div>
+
+      {loginMode === 'OTP' ? (
+        <div className="space-y-4">
+          {otpStep === 'PHONE' ? (
+            <form onSubmit={handleOtpInitiate} className="space-y-4">
+              <div>
+                <label className="dd-label">Registered Phone Number *</label>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center px-3 py-2.5 rounded-xl border border-border-olive bg-cream-off text-sm font-semibold text-olive">
+                    +91
+                  </span>
+                  <input
+                    type="tel"
+                    value={otpPhone}
+                    onChange={(e) => setOtpPhone(e.target.value)}
+                    placeholder="Enter 10-digit mobile number"
+                    autoComplete="tel"
+                    required
+                    className="dd-input flex-1"
+                  />
+                </div>
+                <p className="text-[11px] text-ink-secondary mt-1.5">
+                  Works for Founder, Admin, Staff &amp; Student accounts linked to a mobile number.
+                </p>
+              </div>
+
+              <label className="inline-flex items-center gap-2 text-xs text-ink-secondary cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={otpRememberMe}
+                  onChange={(e) => setOtpRememberMe(e.target.checked)}
+                  className="rounded border-border-olive accent-[#455230]"
+                />
+                Remember me (30 days)
+              </label>
+
+              {error && (
+                <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-semibold text-status-error">
+                  {error}
+                </div>
+              )}
+
+              <button type="submit" disabled={otpLoading} className="dd-btn-primary w-full py-3">
+                {otpLoading ? 'Sending OTP...' : 'Send OTP'}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={handleOtpVerify} className="space-y-4">
+              {otpAccountInfo && (
+                <div className="rounded-xl bg-cream-off border border-border-olive p-3.5 text-xs flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-olive truncate">{otpAccountInfo.fullName}</p>
+                    <p className="text-ink-secondary mt-0.5">
+                      {otpAccountInfo.role} · {otpAccountInfo.branchName} · +91 {otpAccountInfo.normalizedPhone}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOtpStep('PHONE');
+                      setOtpCode('');
+                      setOtpDevCode(null);
+                      setError(null);
+                    }}
+                    className="text-xs font-semibold text-olive hover:underline shrink-0"
+                  >
+                    Change
+                  </button>
+                </div>
+              )}
+
+              {otpDevCode && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-status-warning flex items-center justify-between gap-2">
+                  <span>
+                    Dev Mode OTP: <strong className="font-mono text-sm text-ink tracking-widest">{otpDevCode}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setOtpCode(otpDevCode)}
+                    className="text-[11px] font-semibold underline text-olive shrink-0"
+                  >
+                    Auto-fill
+                  </button>
+                </div>
+              )}
+
+              <div>
+                <label className="dd-label">Enter 6-Digit OTP *</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="000000"
+                  autoComplete="one-time-code"
+                  required
+                  className="dd-input font-mono text-center text-lg tracking-[0.4em]"
+                />
+              </div>
+
+              {error && (
+                <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-semibold text-status-error">
+                  {error}
+                </div>
+              )}
+
+              <button type="submit" disabled={otpLoading || otpCode.length !== 6} className="dd-btn-primary w-full py-3">
+                {otpLoading ? 'Verifying OTP...' : 'Verify & Login'}
+              </button>
+
+              <div className="flex items-center justify-between text-xs pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpStep('PHONE');
+                    setOtpCode('');
+                    setOtpDevCode(null);
+                    setError(null);
+                  }}
+                  className="text-ink-secondary hover:text-olive font-medium"
+                >
+                  ← Change Number
+                </button>
+                <button
+                  type="button"
+                  disabled={otpLoading}
+                  onClick={() => handleOtpInitiate()}
+                  className="font-semibold text-olive hover:underline"
+                >
+                  Resend OTP
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="relative py-2">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-border-olive" />
+            </div>
+            <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
+              <span className="bg-white px-3 text-ink-secondary">Or Biometric</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handlePasskeyLogin}
+            disabled={bioLoading}
+            className="dd-btn-secondary w-full py-2.5"
+          >
+            <Fingerprint className="h-4 w-4" />
+            {bioLoading ? 'Waiting for Face ID / Passkey...' : 'Login with Face ID / Passkey'}
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* 4 Role Options */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-6">
         {roleCards.map((rc) => {
           const Icon = rc.icon;
           const active = role === rc.key;
@@ -343,6 +606,8 @@ function LoginFormContent() {
           {bioLoading ? 'Waiting for Face ID / Passkey...' : 'Login with Face ID / Passkey'}
         </button>
       </form>
+        </>
+      )}
 
       <div className="mt-6 pt-5 border-t border-border-olive text-center text-xs text-ink-secondary">
         Don&apos;t have an account yet?{' '}

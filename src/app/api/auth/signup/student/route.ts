@@ -6,6 +6,7 @@ import { hashPassword } from '@/lib/auth';
 import { generateStudentFeeRecords } from '@/lib/finance';
 import { notifyBranchAdmins, notifyFounder } from '@/lib/notifications';
 import { logAudit } from '@/lib/audit';
+import { normalizeIndianPhone } from '@/lib/constants';
 
 export async function POST(req: NextRequest) {
   try {
@@ -19,6 +20,15 @@ export async function POST(req: NextRequest) {
     if (!course) throw new AppError('Selected course was not found.', 400);
     if (course.branchId !== branch.id) {
       throw new AppError('Selected course does not belong to the chosen branch.', 400);
+    }
+
+    const normalizedPhone = normalizeIndianPhone(parsed.phone);
+    if (!normalizedPhone) {
+      throw new AppError('Enter a valid 10-digit Indian mobile number.', 400);
+    }
+    const existingPhone = await prisma.user.findUnique({ where: { phone: normalizedPhone } });
+    if (existingPhone) {
+      throw new AppError('This phone number is already registered.', 409, 'DUPLICATE_PHONE');
     }
 
     const regNo = parsed.registerNumber.trim().toUpperCase();
@@ -43,6 +53,7 @@ export async function POST(req: NextRequest) {
           status: 'ACTIVE',
           fullName: parsed.fullName.trim(),
           registerNumber: regNo,
+          phone: normalizedPhone,
           dateOfBirth: new Date(`${parsed.dateOfBirth}T00:00:00.000Z`),
           passwordHash,
           branchId: branch.id,

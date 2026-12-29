@@ -7,7 +7,9 @@ function hashOtp(code: string): string {
   return crypto.createHmac('sha256', secret).update(code).digest('hex');
 }
 
-export async function issueOtp(phone: string, purpose: 'FOUNDER_SIGNUP' | 'FOUNDER_RECOVERY') {
+export type OtpPurpose = 'FOUNDER_SIGNUP' | 'FOUNDER_RECOVERY' | 'LOGIN_OTP';
+
+export async function issueOtp(phone: string, purpose: OtpPurpose) {
   // Generate cryptographically random 6-digit OTP
   const code = String(crypto.randomInt(100000, 999999));
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
@@ -79,7 +81,7 @@ export async function issueOtp(phone: string, purpose: 'FOUNDER_SIGNUP' | 'FOUND
 
 export async function verifyOtpCode(
   phone: string,
-  purpose: 'FOUNDER_SIGNUP' | 'FOUNDER_RECOVERY',
+  purpose: OtpPurpose,
   code: string
 ) {
   const record = await prisma.otpVerification.findFirst({

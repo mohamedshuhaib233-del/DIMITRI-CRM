@@ -5,7 +5,7 @@ import { staffSignupSchema } from '@/lib/validation';
 import { hashPassword } from '@/lib/auth';
 import { notifyBranchAdmins, notifyFounder } from '@/lib/notifications';
 import { logAudit } from '@/lib/audit';
-import { STAFF_CATEGORY_LABELS } from '@/lib/constants';
+import { STAFF_CATEGORY_LABELS, normalizeIndianPhone } from '@/lib/constants';
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,6 +14,15 @@ export async function POST(req: NextRequest) {
 
     const branch = await prisma.branch.findUnique({ where: { id: parsed.branchId } });
     if (!branch) throw new AppError('Selected branch was not found.', 400);
+
+    const normalizedPhone = normalizeIndianPhone(parsed.phone);
+    if (!normalizedPhone) {
+      throw new AppError('Enter a valid 10-digit Indian mobile number.', 400);
+    }
+    const existingPhone = await prisma.user.findUnique({ where: { phone: normalizedPhone } });
+    if (existingPhone) {
+      throw new AppError('This phone number is already registered.', 409, 'DUPLICATE_PHONE');
+    }
 
     const regNo = parsed.registerNumber.trim().toUpperCase();
     const existing = await prisma.user.findUnique({ where: { registerNumber: regNo } });
@@ -36,6 +45,7 @@ export async function POST(req: NextRequest) {
           status: 'PENDING_APPROVAL',
           fullName: parsed.fullName.trim(),
           registerNumber: regNo,
+          phone: normalizedPhone,
           dateOfBirth: new Date(`${parsed.dateOfBirth}T00:00:00.000Z`),
           passwordHash,
           branchId: branch.id,

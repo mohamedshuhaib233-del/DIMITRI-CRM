@@ -23,6 +23,7 @@ function StaffSignupForm() {
   const [branchId, setBranchId] = useState(initialBranchId);
   const [photoFileId, setPhotoFileId] = useState<string | null>(null);
   const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [registerNumber, setRegisterNumber] = useState('');
   const [category, setCategory] = useState<string>('TEACHING');
@@ -62,6 +63,7 @@ function StaffSignupForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fullName,
+          phone,
           dateOfBirth,
           registerNumber,
           branchId,
@@ -127,6 +129,22 @@ function StaffSignupForm() {
               required
               className="dd-input"
             />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label className="dd-label">Phone Number * (Used for OTP Login)</label>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="10-digit Indian mobile number"
+              autoComplete="tel"
+              required
+              className="dd-input"
+            />
+            <p className="text-[11px] text-ink-secondary mt-1">
+              Your profile &amp; details will be permanently linked to this mobile number for quick OTP login.
+            </p>
           </div>
 
           <div>

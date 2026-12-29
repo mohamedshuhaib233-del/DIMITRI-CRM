@@ -28,6 +28,7 @@ interface ProfileSettingsViewProps {
 export function ProfileSettingsView({ user, mode, onUpdated, extraProfile }: ProfileSettingsViewProps) {
   const router = useRouter();
   const [photoFileId, setPhotoFileId] = useState<string | null>(user.photoFileId);
+  const [phone, setPhone] = useState(user.phone ?? '');
   const [email, setEmail] = useState(user.email ?? '');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -44,10 +45,14 @@ export function ProfileSettingsView({ user, mode, onUpdated, extraProfile }: Pro
     setSavingProfile(true);
     setProfileMsg(null);
     try {
+      const payload: Record<string, unknown> = { photoFileId, email };
+      if (user.role !== 'FOUNDER' && phone.trim()) {
+        payload.phone = phone.trim();
+      }
       const res = await fetch('/api/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ photoFileId, email }),
+        body: JSON.stringify(payload),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Could not update profile.');
@@ -106,10 +111,14 @@ export function ProfileSettingsView({ user, mode, onUpdated, extraProfile }: Pro
               {' · '}
               {user.branchName ? `${user.branchName} Branch` : 'All Branches (Institution-Wide)'}
             </p>
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
               <div className="bg-cream-off rounded-lg px-3 py-2 border border-border-olive">
-                <span className="text-ink-secondary block">Register / Phone</span>
-                <span className="font-semibold text-ink">{user.registerNumber ?? user.phone ?? '—'}</span>
+                <span className="text-ink-secondary block">Register Number</span>
+                <span className="font-semibold text-ink">{user.registerNumber ?? '—'}</span>
+              </div>
+              <div className="bg-cream-off rounded-lg px-3 py-2 border border-border-olive">
+                <span className="text-ink-secondary block">Phone (OTP Login)</span>
+                <span className="font-semibold text-ink">{user.phone ? `+91 ${user.phone}` : 'Not linked'}</span>
               </div>
               <div className="bg-cream-off rounded-lg px-3 py-2 border border-border-olive">
                 <span className="text-ink-secondary block">Date of Birth</span>
@@ -128,15 +137,35 @@ export function ProfileSettingsView({ user, mode, onUpdated, extraProfile }: Pro
         <form onSubmit={saveProfile} className="dd-card p-6 space-y-5">
           <h3 className="text-base font-semibold text-olive">Update Profile Photo & Contact</h3>
           <PhotoUploader value={photoFileId} onChange={setPhotoFileId} label="Profile Photo" />
-          <div>
-            <label className="dd-label">Email Address (Optional)</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="dd-input max-w-md"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl">
+            <div>
+              <label className="dd-label">
+                Phone Number (OTP Login){user.role === 'FOUNDER' ? ' · Locked' : ''}
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="10-digit Indian mobile number"
+                disabled={user.role === 'FOUNDER'}
+                className="dd-input disabled:opacity-60 disabled:cursor-not-allowed"
+              />
+              <p className="text-[11px] text-ink-secondary mt-1">
+                {user.role === 'FOUNDER'
+                  ? 'Authorized Founder phone number cannot be changed here.'
+                  : 'Link your mobile number to log in anytime with a 6-digit OTP.'}
+              </p>
+            </div>
+            <div>
+              <label className="dd-label">Email Address (Optional)</label>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@example.com"
+                className="dd-input"
+              />
+            </div>
           </div>
           {profileMsg && (
             <p className={`text-xs font-medium ${profileMsg.type === 'ok' ? 'text-status-success' : 'text-status-error'}`}>

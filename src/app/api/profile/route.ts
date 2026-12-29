@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { requireSession } from '@/lib/auth';
 import { AppError, handleApiError, jsonOk } from '@/lib/api-helpers';
 import { logAudit } from '@/lib/audit';
+import { normalizeIndianPhone } from '@/lib/constants';
 
 export async function GET() {
   try {
@@ -46,6 +47,7 @@ export async function GET() {
 const updateSchema = z.object({
   photoFileId: z.string().nullable().optional(),
   email: z.string().email().nullable().optional().or(z.literal('')),
+  phone: z.string().trim().min(10).max(20).optional().or(z.literal('')),
   fullName: z.string().trim().min(2).max(120).optional(),
   guardianName: z.string().trim().max(120).optional(),
   guardianPhone: z.string().trim().max(25).optional(),
@@ -73,6 +75,17 @@ export async function PATCH(req: NextRequest) {
     if (parsed.email !== undefined) {
       updateData.email = parsed.email || null;
     }
+    if (parsed.phone && session.role !== 'FOUNDER') {
+      const normalized = normalizeIndianPhone(parsed.phone);
+      if (!normalized) {
+        throw new AppError('Enter a valid 10-digit Indian mobile number.', 400);
+      }
+      const existing = await prisma.user.findUnique({ where: { phone: normalized } });
+      if (existing && existing.id !== session.id) {
+        throw new AppError('This phone number is already linked to another account.', 409, 'DUPLICATE_PHONE');
+      }
+      updateData.phone = normalized;
+    }
     // Only Founder can freely edit own fullName; others preserve identity matching login
     if (parsed.fullName && session.role === 'FOUNDER') {
       updateData.fullName = parsed.fullName;
@@ -81,7 +94,7 @@ export async function PATCH(req: NextRequest) {
     const updated = await prisma.user.update({
       where: { id: session.id },
       data: updateData,
-      select: { id: true, fullName: true, email: true, photoFileId: true },
+      select: { id: true, fullName: true, email: true, phone: true, photoFileId: true },
     });
 
     if (session.role === 'STUDENT' && (parsed.guardianName !== undefined || parsed.guardianPhone !== undefined || parsed.address !== undefined)) {
