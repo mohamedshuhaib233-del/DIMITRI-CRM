@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Briefcase, CalendarCheck, Eye, Search } from 'lucide-react';
+import { Briefcase, CalendarCheck, Eye, Search, Users } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
@@ -21,9 +21,11 @@ interface StaffRow {
   userId: string;
   fullName: string;
   registerNumber: string | null;
+  phone?: string | null;
   dateOfBirth: string | null;
   status: string;
   photoFileId: string | null;
+  createdAt?: string | null;
   branch: { id: string; name: string };
   category: StaffCategory;
   designation: string | null;
@@ -38,13 +40,15 @@ interface StaffRow {
 export function StaffsModule({
   branchIdFilter,
   hideSalary = false,
+  groupByCategory = false,
   onMarkAttendance,
 }: {
   branchIdFilter?: string;
   hideSalary?: boolean;
+  groupByCategory?: boolean;
   onMarkAttendance?: () => void;
 }) {
-  const [staff, setStaff] = useState<StaffRow[]>([]);
+  const [allStaff, setAllStaff] = useState<StaffRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -55,10 +59,9 @@ export function StaffsModule({
     try {
       const qs = new URLSearchParams();
       if (branchIdFilter && branchIdFilter !== 'ALL') qs.set('branchId', branchIdFilter);
-      if (category !== 'ALL') qs.set('category', category);
       const res = await fetch(`/api/staff?${qs.toString()}`);
       const json = await res.json();
-      if (json.ok) setStaff(json.data);
+      if (json.ok) setAllStaff(json.data);
     } finally {
       setLoading(false);
     }
@@ -66,26 +69,90 @@ export function StaffsModule({
 
   useEffect(() => {
     load();
-  }, [branchIdFilter, category]);
+  }, [branchIdFilter]);
 
-  const filtered = staff.filter((s) => {
+  const categoryCounts: Record<string, number> = {};
+  for (const c of STAFF_CATEGORIES) categoryCounts[c] = 0;
+  for (const s of allStaff) {
+    categoryCounts[s.category] = (categoryCounts[s.category] ?? 0) + 1;
+  }
+
+  const filtered = allStaff.filter((s) => {
+    if (category !== 'ALL' && s.category !== category) return false;
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
     return (
       s.fullName.toLowerCase().includes(q) ||
       (s.registerNumber ?? '').toLowerCase().includes(q) ||
-      s.category.toLowerCase().includes(q)
+      s.category.toLowerCase().includes(q) ||
+      s.branch.name.toLowerCase().includes(q) ||
+      (s.phone ?? '').includes(q)
     );
   });
 
+  const renderStaffCard = (s: StaffRow) => (
+    <div key={s.id} className="dd-card p-5 flex flex-col justify-between gap-4">
+      <div className="flex items-start gap-3.5">
+        <Avatar name={s.fullName} photoFileId={s.photoFileId} size="md" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-ink truncate">{s.fullName}</h3>
+            <StatusBadge status={s.status} />
+          </div>
+          <p className="text-xs font-mono text-ink-secondary">{s.registerNumber}</p>
+          <p className="text-xs font-semibold text-olive mt-1">
+            {STAFF_CATEGORY_LABELS[s.category]} · {s.branch.name}
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 text-xs bg-cream-off rounded-xl p-3 border border-border-olive">
+        <div>
+          <span className="text-ink-secondary block">Today Attendance</span>
+          <StatusBadge status={s.todayAttendance} />
+        </div>
+        <div>
+          {hideSalary ? (
+            <>
+              <span className="text-ink-secondary block">Attendance Rate</span>
+              <span className="font-bold text-olive text-sm">{s.attendanceStats.percentage}%</span>
+            </>
+          ) : (
+            <>
+              <span className="text-ink-secondary block">This Month Salary</span>
+              <StatusBadge status={s.currentMonthSalaryStatus} />
+            </>
+          )}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setSelected(s)}
+        className="dd-btn-secondary w-full py-2 text-xs"
+      >
+        <Eye className="h-3.5 w-3.5" /> View Profile
+      </button>
+    </div>
+  );
+
   if (loading) return <LoadingSpinner label="Loading staff directory..." />;
+
+  const categoriesToShow =
+    category === 'ALL'
+      ? STAFF_CATEGORIES
+      : STAFF_CATEGORIES.filter((c) => c === category);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-olive">Staff Directory</h2>
-          <p className="text-xs text-ink-secondary">Filter by staff category: Teaching, Administration, Managing, Accounting</p>
+          <h2 className="text-xl font-bold text-olive">
+            {groupByCategory ? 'Staff Profiles by Category' : 'Staff Directory'}
+          </h2>
+          <p className="text-xs text-ink-secondary">
+            Filter or browse staff profiles across Teaching, Administration, Managing, and Accounting
+          </p>
         </div>
         {onMarkAttendance && (
           <button type="button" onClick={onMarkAttendance} className="dd-btn-primary text-xs py-2 px-4">
@@ -93,6 +160,40 @@ export function StaffsModule({
           </button>
         )}
       </div>
+
+      {/* Category Summary Cards (Founder / Grouped Mode) */}
+      {groupByCategory && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {STAFF_CATEGORIES.map((c) => {
+            const active = category === c;
+            const catCount = categoryCounts[c] ?? 0;
+            const activeCount = allStaff.filter((s) => s.category === c && s.status === 'ACTIVE').length;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCategory((prev) => (prev === c ? 'ALL' : c))}
+                className={`text-left rounded-2xl border p-4 transition-all ${
+                  active
+                    ? 'bg-olive text-cream border-olive shadow-md'
+                    : 'bg-white text-olive border-border-olive hover:border-olive hover:bg-cream-off shadow-sm'
+                }`}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className={`text-xs font-bold uppercase tracking-wider ${active ? 'text-cream/90' : 'text-ink-secondary'}`}>
+                    {STAFF_CATEGORY_LABELS[c]}
+                  </span>
+                  <Users className={`h-4 w-4 ${active ? 'text-cream' : 'text-olive'}`} />
+                </div>
+                <p className={`text-2xl font-bold ${active ? 'text-cream' : 'text-olive'}`}>{catCount}</p>
+                <p className={`text-[11px] mt-0.5 ${active ? 'text-cream/80' : 'text-ink-secondary'}`}>
+                  {activeCount} active · Click to {active ? 'show all' : 'view profiles'}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Category Filter Pills + Search */}
       <div className="dd-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -104,7 +205,7 @@ export function StaffsModule({
               category === 'ALL' ? 'bg-olive text-cream' : 'bg-cream-off text-olive border border-border-olive'
             }`}
           >
-            All Categories
+            All Categories ({allStaff.length})
           </button>
           {STAFF_CATEGORIES.map((c) => (
             <button
@@ -115,7 +216,7 @@ export function StaffsModule({
                 category === c ? 'bg-olive text-cream' : 'bg-cream-off text-olive border border-border-olive'
               }`}
             >
-              {STAFF_CATEGORY_LABELS[c]}
+              {STAFF_CATEGORY_LABELS[c]} ({categoryCounts[c] ?? 0})
             </button>
           ))}
         </div>
@@ -126,7 +227,7 @@ export function StaffsModule({
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search staff name or ID..."
+            placeholder="Search name, ID, branch or phone..."
             className="dd-input pl-9 py-2 text-xs"
           />
         </div>
@@ -134,53 +235,41 @@ export function StaffsModule({
 
       {filtered.length === 0 ? (
         <EmptyState icon={Briefcase} title="No staff members found" description="Try changing the category filter or branch." />
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {filtered.map((s) => (
-            <div key={s.id} className="dd-card p-5 flex flex-col justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <Avatar name={s.fullName} photoFileId={s.photoFileId} size="md" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-ink truncate">{s.fullName}</h3>
-                    <StatusBadge status={s.status} />
-                  </div>
-                  <p className="text-xs font-mono text-ink-secondary">{s.registerNumber}</p>
-                  <p className="text-xs font-semibold text-olive mt-1">
-                    {STAFF_CATEGORY_LABELS[s.category]} · {s.branch.name}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs bg-cream-off rounded-xl p-3 border border-border-olive">
-                <div>
-                  <span className="text-ink-secondary block">Today Attendance</span>
-                  <StatusBadge status={s.todayAttendance} />
-                </div>
-                <div>
-                  {hideSalary ? (
-                    <>
-                      <span className="text-ink-secondary block">Attendance Rate</span>
-                      <span className="font-bold text-olive text-sm">{s.attendanceStats.percentage}%</span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-ink-secondary block">This Month Salary</span>
-                      <StatusBadge status={s.currentMonthSalaryStatus} />
-                    </>
+      ) : groupByCategory ? (
+        <div className="space-y-6">
+          {categoriesToShow.map((c) => {
+            const members = filtered.filter((s) => s.category === c);
+            if (members.length === 0) return null;
+            return (
+              <section key={c} className="space-y-3">
+                <div className="flex items-center justify-between border-b border-border-olive pb-2">
+                  <h3 className="font-serif text-lg font-bold text-olive flex items-center gap-2">
+                    <Briefcase className="h-4 w-4" />
+                    {STAFF_CATEGORY_LABELS[c]}
+                    <span className="rounded-full bg-olive-light border border-border-olive px-2.5 py-0.5 font-sans text-xs font-semibold text-olive">
+                      {members.length}
+                    </span>
+                  </h3>
+                  {category === 'ALL' && (
+                    <button
+                      type="button"
+                      onClick={() => setCategory(c)}
+                      className="text-xs font-semibold text-olive hover:underline"
+                    >
+                      Focus {STAFF_CATEGORY_LABELS[c]}
+                    </button>
                   )}
                 </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelected(s)}
-                className="dd-btn-secondary w-full py-2 text-xs"
-              >
-                <Eye className="h-3.5 w-3.5" /> View Profile
-              </button>
-            </div>
-          ))}
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {members.map(renderStaffCard)}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {filtered.map(renderStaffCard)}
         </div>
       )}
 
@@ -193,18 +282,34 @@ export function StaffsModule({
       >
         {selected && (
           <div className="space-y-5">
-            <div className="flex items-center gap-4 bg-cream-off p-4 rounded-xl border border-border-olive">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 bg-cream-off p-4 rounded-xl border border-border-olive">
               <Avatar name={selected.fullName} photoFileId={selected.photoFileId} size="lg" />
-              <div className="text-xs space-y-1">
-                <p className="text-base font-bold text-olive">{selected.fullName}</p>
+              <div className="text-xs space-y-1 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-base font-bold text-olive">{selected.fullName}</p>
+                  <StatusBadge status={selected.status} />
+                </div>
                 <p className="text-ink-secondary">
                   Category: <strong className="text-ink">{STAFF_CATEGORY_LABELS[selected.category]}</strong> · Branch:{' '}
                   <strong className="text-ink">{selected.branch.name}</strong>
+                  {selected.designation ? ` · ${selected.designation}` : ''}
                 </p>
-                <p className="text-ink-secondary">
-                  DOB: {formatDateIST(selected.dateOfBirth)} · Attendance Rate:{' '}
-                  <strong className="text-olive">{selected.attendanceStats.percentage}%</strong>
-                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2">
+                  <div className="rounded-lg bg-white px-2.5 py-1.5 border border-border-olive">
+                    <span className="text-ink-secondary block">DOB</span>
+                    <strong className="text-ink">{formatDateIST(selected.dateOfBirth)}</strong>
+                  </div>
+                  <div className="rounded-lg bg-white px-2.5 py-1.5 border border-border-olive">
+                    <span className="text-ink-secondary block">Attendance Rate</span>
+                    <strong className="text-olive">{selected.attendanceStats.percentage}% ({selected.attendanceStats.present}P / {selected.attendanceStats.absent}A / {selected.attendanceStats.leave}L)</strong>
+                  </div>
+                  {!hideSalary && (
+                    <div className="rounded-lg bg-white px-2.5 py-1.5 border border-border-olive">
+                      <span className="text-ink-secondary block">Phone (OTP)</span>
+                      <strong className="text-ink">{selected.phone ? `+91 ${selected.phone}` : 'Not linked'}</strong>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

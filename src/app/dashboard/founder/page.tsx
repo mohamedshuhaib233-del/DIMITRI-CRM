@@ -475,7 +475,7 @@ export default function FounderDashboardPage() {
       {activeTab === 'students' && (
         <StudentsModule branchIdFilter={branchFilter} initialCourseId={selectedCourseForStudents} />
       )}
-      {activeTab === 'staffs' && <StaffsModule branchIdFilter={branchFilter} />}
+      {activeTab === 'staffs' && <StaffsModule branchIdFilter={branchFilter} groupByCategory />}
       {activeTab === 'courses' && (
         <CoursesModule
           branchIdFilter={branchFilter}
