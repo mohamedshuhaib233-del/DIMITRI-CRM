@@ -25,10 +25,8 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { NotificationsPanel } from '@/components/shared/NotificationsPanel';
 import { ProfileSettingsView } from '@/components/shared/ProfileSettingsView';
 import { StudentsModule } from '@/components/modules/StudentsModule';
-import { StaffsModule } from '@/components/modules/StaffsModule';
 import { AttendanceModule } from '@/components/modules/AttendanceModule';
 import { FeeManagementModule } from '@/components/modules/FeeManagementModule';
-import { SalaryManagementModule } from '@/components/modules/SalaryManagementModule';
 import { AccountBookModule } from '@/components/modules/AccountBookModule';
 import {
   formatDateIST,
@@ -93,10 +91,8 @@ export default function StaffDashboardPage() {
     { id: 'attendance', label: 'My Attendance', icon: CalendarCheck },
     { id: 'salary', label: 'My Salary', icon: Banknote },
     ...(perms.has('VIEW_STUDENTS') ? [{ id: 'students', label: 'Students', icon: GraduationCap }] : []),
-    ...(perms.has('VIEW_STAFF') ? [{ id: 'staffs', label: 'Staffs', icon: Briefcase }] : []),
-    ...(perms.has('MANAGE_ATTENDANCE') ? [{ id: 'att-entry', label: 'Attendance Entry', icon: CalendarCheck }] : []),
+    ...(perms.has('MANAGE_ATTENDANCE') ? [{ id: 'att-entry', label: 'Student Attendance', icon: CalendarCheck }] : []),
     ...(perms.has('VIEW_FEES') ? [{ id: 'fees', label: 'Fee Collection', icon: CreditCard }] : []),
-    ...(perms.has('VIEW_SALARIES') ? [{ id: 'salary-mgmt', label: 'Salary Payouts', icon: Banknote }] : []),
     ...(perms.has('VIEW_ACCOUNT_BOOK') ? [{ id: 'account-book', label: 'Account Book', icon: BookOpen }] : []),
     ...(perms.has('VIEW_REPORTS') && !perms.has('VIEW_ACCOUNT_BOOK') ? [{ id: 'reports', label: 'Reports', icon: FileText }] : []),
     { id: 'notifications', label: 'Notifications', icon: Bell },
@@ -243,25 +239,16 @@ export default function StaffDashboardPage() {
       {activeTab === 'students' && perms.has('VIEW_STUDENTS') && (
         <StudentsModule branchIdFilter={user.branchId ?? undefined} />
       )}
-      {activeTab === 'staffs' && perms.has('VIEW_STAFF') && (
-        <StaffsModule branchIdFilter={user.branchId ?? undefined} />
-      )}
       {activeTab === 'att-entry' && perms.has('MANAGE_ATTENDANCE') && (
         <AttendanceModule
           branches={branches}
           defaultBranchId={user.branchId ?? ''}
           canSwitchBranch={perms.has('VIEW_ALL_BRANCHES')}
+          allowedRoles={['STUDENT']}
         />
       )}
       {activeTab === 'fees' && perms.has('VIEW_FEES') && (
         <FeeManagementModule branchIdFilter={user.branchId ?? undefined} canManage={perms.has('MANAGE_FEES')} />
-      )}
-      {activeTab === 'salary-mgmt' && perms.has('VIEW_SALARIES') && (
-        <SalaryManagementModule
-          branchIdFilter={user.branchId ?? undefined}
-          canManage={perms.has('MANAGE_SALARIES')}
-          currentUserId={user.id}
-        />
       )}
       {(activeTab === 'account-book' || activeTab === 'reports') && perms.has('VIEW_ACCOUNT_BOOK') && (
         <AccountBookModule

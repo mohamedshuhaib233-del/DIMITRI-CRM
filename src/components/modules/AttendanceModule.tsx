@@ -35,13 +35,15 @@ export function AttendanceModule({
   branches,
   defaultBranchId,
   canSwitchBranch,
+  allowedRoles = ['STUDENT', 'STAFF'],
 }: {
   branches: Branch[];
   defaultBranchId: string;
   canSwitchBranch: boolean;
+  allowedRoles?: Array<'STUDENT' | 'STAFF'>;
 }) {
   const [branchId, setBranchId] = useState(defaultBranchId || branches[0]?.id || '');
-  const [userRole, setUserRole] = useState<'STUDENT' | 'STAFF'>('STUDENT');
+  const [userRole, setUserRole] = useState<'STUDENT' | 'STAFF'>(allowedRoles[0] ?? 'STUDENT');
   const [date, setDate] = useState(getTodayIST());
   const [courseId, setCourseId] = useState('ALL');
   const [staffCategory, setStaffCategory] = useState('ALL');
@@ -153,26 +155,32 @@ export function AttendanceModule({
           </p>
         </div>
 
-        <div className="flex rounded-xl border border-border-olive bg-white p-1">
-          <button
-            type="button"
-            onClick={() => setUserRole('STUDENT')}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
-              userRole === 'STUDENT' ? 'bg-olive text-cream' : 'text-ink-secondary hover:text-olive'
-            }`}
-          >
-            Student Attendance
-          </button>
-          <button
-            type="button"
-            onClick={() => setUserRole('STAFF')}
-            className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
-              userRole === 'STAFF' ? 'bg-olive text-cream' : 'text-ink-secondary hover:text-olive'
-            }`}
-          >
-            Staff Attendance
-          </button>
-        </div>
+        {allowedRoles.length > 1 && (
+          <div className="flex rounded-xl border border-border-olive bg-white p-1">
+            {allowedRoles.includes('STUDENT') && (
+              <button
+                type="button"
+                onClick={() => setUserRole('STUDENT')}
+                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+                  userRole === 'STUDENT' ? 'bg-olive text-cream' : 'text-ink-secondary hover:text-olive'
+                }`}
+              >
+                Student Attendance
+              </button>
+            )}
+            {allowedRoles.includes('STAFF') && (
+              <button
+                type="button"
+                onClick={() => setUserRole('STAFF')}
+                className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+                  userRole === 'STAFF' ? 'bg-olive text-cream' : 'text-ink-secondary hover:text-olive'
+                }`}
+              >
+                Staff Attendance
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Filters */}

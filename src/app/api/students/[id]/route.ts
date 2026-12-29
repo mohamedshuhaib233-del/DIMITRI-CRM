@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { assertBranchAccess, requirePermission, requireSession } from '@/lib/auth';
+import { assertBranchAccess, requirePermission, requireRole, requireSession } from '@/lib/auth';
 import { AppError, handleApiError, jsonOk } from '@/lib/api-helpers';
 import { computeAttendanceStats, computeCourseProgress, computeFeeStatus } from '@/lib/finance';
 import { getTodayIST } from '@/lib/constants';
@@ -10,6 +10,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
   try {
     const user = await requireSession();
     // Students can only view own profile via /api/dashboard/student
+    requireRole(user, ['FOUNDER', 'ADMIN', 'STAFF']);
     requirePermission(user, 'VIEW_STUDENTS');
 
     const student = await prisma.studentProfile.findUnique({

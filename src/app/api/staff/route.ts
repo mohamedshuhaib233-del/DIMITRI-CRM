@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, requireSession } from '@/lib/auth';
+import { requirePermission, requireRole, requireSession } from '@/lib/auth';
 import { handleApiError, jsonOk } from '@/lib/api-helpers';
 import { computeAttendanceStats } from '@/lib/finance';
 import { getNowISTParts, getTodayIST } from '@/lib/constants';
@@ -8,6 +8,8 @@ import { getNowISTParts, getTodayIST } from '@/lib/constants';
 export async function GET(req: NextRequest) {
   try {
     const user = await requireSession();
+    // Only Founder and Admins can view Staff details
+    requireRole(user, ['FOUNDER', 'ADMIN']);
     requirePermission(user, 'VIEW_STAFF');
 
     const sp = req.nextUrl.searchParams;

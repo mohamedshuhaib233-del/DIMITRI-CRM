@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { assertBranchAccess, requirePermission, requireSession } from '@/lib/auth';
+import { assertBranchAccess, requirePermission, requireRole, requireSession } from '@/lib/auth';
 import { AppError, handleApiError, jsonOk } from '@/lib/api-helpers';
 import { salaryPaySchema } from '@/lib/validation';
 import { recordSalaryPaymentTx } from '@/lib/finance';
@@ -9,6 +9,7 @@ import { logAudit } from '@/lib/audit';
 export async function POST(req: NextRequest) {
   try {
     const user = await requireSession();
+    requireRole(user, ['FOUNDER', 'ADMIN']);
     requirePermission(user, 'MANAGE_SALARIES');
 
     const parsed = salaryPaySchema.parse(await req.json());
@@ -20,6 +21,9 @@ export async function POST(req: NextRequest) {
 
     const target = await prisma.user.findUnique({ where: { id: parsed.userId } });
     if (!target) throw new AppError('Employee not found.', 404);
+    if (target.role === 'ADMIN' && user.role !== 'FOUNDER') {
+      throw new AppError('Only the Founder can manage Admin salaries.', 403, 'FORBIDDEN');
+    }
     assertBranchAccess(user, target.branchId);
 
     const result = await recordSalaryPaymentTx({

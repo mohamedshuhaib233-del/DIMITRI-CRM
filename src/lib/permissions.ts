@@ -68,20 +68,13 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Permission[]> = {
 };
 
 export const DEFAULT_STAFF_CATEGORY_PERMISSIONS: Record<string, Permission[]> = {
-  TEACHING: [],
-  ADMINISTRATION: [
-    'VIEW_STUDENTS',
-    'MANAGE_STUDENTS',
-    'VIEW_STAFF',
-    'MANAGE_STAFF',
-    'MANAGE_ATTENDANCE',
-  ],
-  MANAGING: [],
+  TEACHING: ['VIEW_STUDENTS'],
+  ADMINISTRATION: ['VIEW_STUDENTS', 'MANAGE_STUDENTS', 'MANAGE_ATTENDANCE'],
+  MANAGING: ['VIEW_STUDENTS'],
   ACCOUNTING: [
+    'VIEW_STUDENTS',
     'VIEW_FEES',
     'MANAGE_FEES',
-    'VIEW_SALARIES',
-    'MANAGE_SALARIES',
     'VIEW_ACCOUNT_BOOK',
     'MANAGE_ACCOUNT_BOOK',
     'VIEW_REPORTS',
@@ -142,6 +135,22 @@ export async function getUserPermissions(user: PermissionSubject): Promise<Set<P
   for (const row of userOverrides) {
     if (row.granted) granted.add(row.permission as Permission);
     else granted.delete(row.permission as Permission);
+  }
+
+  // Strict hierarchy enforcement:
+  // - STUDENTS can ONLY view their own details (no cross-user permissions).
+  // - STAFF can ONLY view STUDENTS' details (never Staff/Admin details or salaries).
+  if (user.role === 'STUDENT') {
+    return new Set<Permission>();
+  }
+  if (user.role === 'STAFF') {
+    granted.delete('VIEW_STAFF');
+    granted.delete('MANAGE_STAFF');
+    granted.delete('VIEW_SALARIES');
+    granted.delete('MANAGE_SALARIES');
+    granted.delete('MANAGE_USERS');
+    granted.delete('APPROVE_ACCOUNTS');
+    granted.delete('MANAGE_PERMISSIONS');
   }
 
   return granted;

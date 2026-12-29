@@ -1,12 +1,14 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, requireSession } from '@/lib/auth';
+import { requirePermission, requireRole, requireSession } from '@/lib/auth';
 import { handleApiError, jsonOk } from '@/lib/api-helpers';
 import { getNowISTParts } from '@/lib/constants';
 
 export async function GET(req: NextRequest) {
   try {
     const user = await requireSession();
+    // Only Founder (Staff + Admin salaries) and Admins (Staff salaries in own branch)
+    requireRole(user, ['FOUNDER', 'ADMIN']);
     requirePermission(user, 'VIEW_SALARIES');
 
     const sp = req.nextUrl.searchParams;
@@ -16,7 +18,7 @@ export async function GET(req: NextRequest) {
     const branchIdParam = sp.get('branchId');
 
     const userWhere: Record<string, unknown> = {
-      role: { in: ['STAFF', 'ADMIN'] },
+      role: user.role === 'FOUNDER' ? { in: ['STAFF', 'ADMIN'] } : 'STAFF',
       status: 'ACTIVE',
     };
     if (user.role === 'FOUNDER' || user.permissions.has('VIEW_ALL_BRANCHES')) {

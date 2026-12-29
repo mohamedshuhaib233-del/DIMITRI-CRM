@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, requireSession } from '@/lib/auth';
+import { requirePermission, requireRole, requireSession } from '@/lib/auth';
 import { handleApiError, jsonOk } from '@/lib/api-helpers';
 import { computeAttendanceStats, computeCourseProgress, computeFeeStatus } from '@/lib/finance';
 import { getTodayIST } from '@/lib/constants';
@@ -8,6 +8,8 @@ import { getTodayIST } from '@/lib/constants';
 export async function GET(req: NextRequest) {
   try {
     const user = await requireSession();
+    // Founder, Admins, and Staff can view students; Students can only view own details
+    requireRole(user, ['FOUNDER', 'ADMIN', 'STAFF']);
     requirePermission(user, 'VIEW_STUDENTS');
 
     const sp = req.nextUrl.searchParams;
