@@ -119,10 +119,59 @@ export default function AdminDashboardPage() {
     >
       {activeTab === 'dashboard' && (
         <div className="space-y-6">
+          {/* Admin Profile Card */}
+          <div className="dd-card p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 min-w-0">
+              <Avatar
+                name={personal?.profile?.fullName ?? user.fullName}
+                photoFileId={personal?.profile?.photoFileId ?? user.photoFileId}
+                size="xl"
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-serif text-2xl font-bold text-olive truncate">
+                    {personal?.profile?.fullName ?? user.fullName}
+                  </h1>
+                  <StatusBadge status={personal?.profile?.status ?? 'ACTIVE'} />
+                </div>
+                <p className="text-xs font-mono text-ink-secondary mt-0.5">
+                  Reg No: {personal?.profile?.registerNumber ?? user.registerNumber ?? '—'} · {overview.branch?.name} Branch
+                </p>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
+                  <span>
+                    Role: <strong className="text-ink">{personal?.profile?.designation ?? 'Branch Administrator'}</strong>
+                  </span>
+                  <span>
+                    DOB: <strong className="text-ink">{formatDateIST(personal?.profile?.dateOfBirth)}</strong>
+                  </span>
+                  <span>
+                    Joined: <strong className="text-ink">{formatDateIST(personal?.profile?.createdAt)}</strong>
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <div className="bg-cream-off border border-border-olive rounded-xl px-5 py-3 text-center">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary block mb-1">
+                  Today&apos;s Attendance
+                </span>
+                <StatusBadge status={personal?.attendance?.todayStatus ?? 'NOT_MARKED'} showIcon />
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="dd-btn-secondary text-xs py-2.5 px-4"
+              >
+                <UserIcon className="h-3.5 w-3.5" /> View Profile
+              </button>
+            </div>
+          </div>
+
           <div>
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-olive">
+            <h2 className="font-serif text-2xl sm:text-3xl font-bold text-olive">
               {overview.branch?.name} Branch Overview
-            </h1>
+            </h2>
             <p className="text-xs text-ink-secondary">Real-time branch operations, attendance, fees, and salaries</p>
           </div>
 
