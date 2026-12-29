@@ -25,6 +25,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { NotificationsPanel } from '@/components/shared/NotificationsPanel';
 import { ProfileSettingsView } from '@/components/shared/ProfileSettingsView';
 import { StudentsModule } from '@/components/modules/StudentsModule';
+import { StaffsModule } from '@/components/modules/StaffsModule';
 import { AttendanceModule } from '@/components/modules/AttendanceModule';
 import { FeeManagementModule } from '@/components/modules/FeeManagementModule';
 import { AccountBookModule } from '@/components/modules/AccountBookModule';
@@ -43,6 +44,8 @@ export default function StaffDashboardPage() {
   const [branches, setBranches] = useState<Array<{ id: string; name: string }>>([]);
   const [data, setData] = useState<any>(null);
   const [branchStudents, setBranchStudents] = useState<any[]>([]);
+  const [branchStaff, setBranchStaff] = useState<any[]>([]);
+  const [attEntryRole, setAttEntryRole] = useState<'STUDENT' | 'STAFF'>('STUDENT');
   const [activeTab, setActiveTab] = useState('dashboard');
   const [salaryYear, setSalaryYear] = useState(now.year);
   const [attYear, setAttYear] = useState(now.year);
@@ -65,15 +68,21 @@ export default function StaffDashboardPage() {
       setUser(sJson.data.user);
       if (bJson.ok) setBranches(bJson.data);
 
-      const [dRes, stRes] = await Promise.all([
+      const userPerms = new Set(sJson.data.user.permissions ?? []);
+      const [dRes, stRes, sfRes] = await Promise.all([
         fetch(`/api/dashboard/staff?year=${sYear}&attYear=${aYear}&month=${aMonth}`),
         fetch('/api/students'),
+        userPerms.has('VIEW_STAFF') ? fetch('/api/staff') : Promise.resolve(null),
       ]);
       const dJson = await dRes.json();
       if (dJson.ok) setData(dJson.data);
       if (stRes.ok) {
         const stJson = await stRes.json();
         if (stJson.ok) setBranchStudents(stJson.data);
+      }
+      if (sfRes && sfRes.ok) {
+        const sfJson = await sfRes.json();
+        if (sfJson.ok) setBranchStaff(sfJson.data);
       }
     } finally {
       setLoading(false);
@@ -93,13 +102,17 @@ export default function StaffDashboardPage() {
   }
 
   const perms = new Set(user.permissions);
+  const isAdminStaff = data.profile.category === 'ADMINISTRATION';
   const navItems: NavItem[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'profile', label: 'My Profile', icon: UserIcon },
     { id: 'attendance', label: 'My Attendance', icon: CalendarCheck },
     { id: 'salary', label: 'My Salary', icon: Banknote },
     ...(perms.has('VIEW_STUDENTS') ? [{ id: 'students', label: 'Students', icon: GraduationCap }] : []),
-    ...(perms.has('MANAGE_ATTENDANCE') ? [{ id: 'att-entry', label: 'Student Attendance', icon: CalendarCheck }] : []),
+    ...(perms.has('VIEW_STAFF') && isAdminStaff ? [{ id: 'staffs', label: 'Staffs', icon: Briefcase }] : []),
+    ...(perms.has('MANAGE_ATTENDANCE')
+      ? [{ id: 'att-entry', label: isAdminStaff ? 'Attendance Management' : 'Student Attendance', icon: CalendarCheck }]
+      : []),
     ...(perms.has('VIEW_FEES') ? [{ id: 'fees', label: 'Fee Collection', icon: CreditCard }] : []),
     ...(perms.has('VIEW_ACCOUNT_BOOK') ? [{ id: 'account-book', label: 'Account Book', icon: BookOpen }] : []),
     ...(perms.has('VIEW_REPORTS') && !perms.has('VIEW_ACCOUNT_BOOK') ? [{ id: 'reports', label: 'Reports', icon: FileText }] : []),
@@ -158,7 +171,7 @@ export default function StaffDashboardPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className={`grid grid-cols-1 sm:grid-cols-2 ${isAdminStaff && perms.has('VIEW_STAFF') ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
             <StatCard label="Attendance Rate" value={`${data.attendance.overall.percentage}%`} subtitle={`${data.attendance.overall.present} present days`} icon={CalendarCheck} tone="success" />
             <StatCard label="Leave Days" value={data.attendance.overall.leave} icon={CalendarCheck} tone="warning" />
             <StatCard
@@ -174,7 +187,52 @@ export default function StaffDashboardPage() {
               icon={GraduationCap}
               onClick={() => setActiveTab('students')}
             />
+            {isAdminStaff && perms.has('VIEW_STAFF') && (
+              <StatCard
+                label="Branch Staff"
+                value={branchStaff.length}
+                subtitle={`${data.profile.branch?.name ?? ''} Branch`}
+                icon={Briefcase}
+                onClick={() => setActiveTab('staffs')}
+              />
+            )}
           </div>
+
+          {isAdminStaff && perms.has('MANAGE_ATTENDANCE') && (
+            <div className="dd-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-cream-off">
+              <div>
+                <h3 className="text-sm font-bold text-olive flex items-center gap-2">
+                  <CalendarCheck className="h-4 w-4" />
+                  Mark &amp; Edit Attendance — {data.profile.branch?.name} Branch
+                </h3>
+                <p className="text-xs text-ink-secondary mt-0.5">
+                  Mark or edit daily attendance for both Students and Staff in your branch
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttEntryRole('STUDENT');
+                    setActiveTab('att-entry');
+                  }}
+                  className="dd-btn-primary text-xs py-2 px-4"
+                >
+                  <GraduationCap className="h-3.5 w-3.5" /> Student Attendance
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttEntryRole('STAFF');
+                    setActiveTab('att-entry');
+                  }}
+                  className="dd-btn-secondary text-xs py-2 px-4"
+                >
+                  <Briefcase className="h-3.5 w-3.5" /> Staff Attendance
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Live Students List on Staff Home Page */}
           <div className="dd-card overflow-hidden">
@@ -186,13 +244,27 @@ export default function StaffDashboardPage() {
                 </h2>
                 <p className="text-xs text-ink-secondary">View student course, attendance, and fee status</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveTab('students')}
-                className="dd-btn-secondary text-xs py-1.5 px-3"
-              >
-                Open Full Students View
-              </button>
+              <div className="flex flex-wrap gap-2">
+                {isAdminStaff && perms.has('MANAGE_ATTENDANCE') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAttEntryRole('STUDENT');
+                      setActiveTab('att-entry');
+                    }}
+                    className="dd-btn-primary text-xs py-1.5 px-3"
+                  >
+                    Mark / Edit Attendance
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('students')}
+                  className="dd-btn-secondary text-xs py-1.5 px-3"
+                >
+                  Open Full Students View
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
@@ -254,6 +326,97 @@ export default function StaffDashboardPage() {
             </div>
           </div>
 
+          {isAdminStaff && perms.has('VIEW_STAFF') && (
+            <div className="dd-card overflow-hidden">
+              <div className="px-5 py-4 bg-cream-off border-b border-border-olive flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-olive flex items-center gap-2">
+                    <Briefcase className="h-4 w-4" />
+                    Staff List — {data.profile.branch?.name} Branch ({branchStaff.length})
+                  </h2>
+                  <p className="text-xs text-ink-secondary">View branch staff and mark or edit daily staff attendance</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {perms.has('MANAGE_ATTENDANCE') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttEntryRole('STAFF');
+                        setActiveTab('att-entry');
+                      }}
+                      className="dd-btn-primary text-xs py-1.5 px-3"
+                    >
+                      Mark / Edit Attendance
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('staffs')}
+                    className="dd-btn-secondary text-xs py-1.5 px-3"
+                  >
+                    Open Full Staff View
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary bg-cream-off/50">
+                      <th className="py-3 px-4">Staff Member</th>
+                      <th className="py-3 px-3">Register No</th>
+                      <th className="py-3 px-3">Category</th>
+                      <th className="py-3 px-3">Today Attendance</th>
+                      <th className="py-3 px-4 text-right">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-olive/50">
+                    {branchStaff.map((sf) => (
+                      <tr key={sf.id} className="hover:bg-cream-off/60">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={sf.fullName} photoFileId={sf.photoFileId} size="sm" />
+                            <span className="font-semibold text-ink">
+                              {sf.fullName}
+                              {sf.userId === user.id && (
+                                <span className="ml-1.5 rounded-full bg-olive-light px-2 py-0.5 text-[10px] font-semibold text-olive">
+                                  You
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{sf.registerNumber}</td>
+                        <td className="py-3 px-3 text-xs">{STAFF_CATEGORY_LABELS[sf.category as StaffCategory] ?? sf.category}</td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <StatusBadge status={sf.todayAttendance} />
+                            <span className="text-[11px] text-ink-secondary">({sf.attendanceStats?.percentage ?? 0}%)</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('staffs')}
+                            className="dd-btn-secondary py-1.5 px-3 text-xs"
+                          >
+                            View Profile
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {branchStaff.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-xs text-ink-secondary">
+                          No staff members in this branch yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           <AttendanceCalendar
             year={attYear}
             month={attMonth}
@@ -276,6 +439,97 @@ export default function StaffDashboardPage() {
             <StatCard label="Leave" value={data.attendance.overall.leave} icon={CalendarCheck} tone="warning" />
             <StatCard label="Rate" value={`${data.attendance.overall.percentage}%`} icon={CalendarCheck} />
           </div>
+          {isAdminStaff && perms.has('VIEW_STAFF') && (
+            <div className="dd-card overflow-hidden">
+              <div className="px-5 py-4 bg-cream-off border-b border-border-olive flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-olive flex items-center gap-2">
+                    <Briefcase className="h-4 w-4" />
+                    Staff List — {data.profile.branch?.name} Branch ({branchStaff.length})
+                  </h2>
+                  <p className="text-xs text-ink-secondary">View branch staff and mark or edit daily staff attendance</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {perms.has('MANAGE_ATTENDANCE') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttEntryRole('STAFF');
+                        setActiveTab('att-entry');
+                      }}
+                      className="dd-btn-primary text-xs py-1.5 px-3"
+                    >
+                      Mark / Edit Attendance
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('staffs')}
+                    className="dd-btn-secondary text-xs py-1.5 px-3"
+                  >
+                    Open Full Staff View
+                  </button>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary bg-cream-off/50">
+                      <th className="py-3 px-4">Staff Member</th>
+                      <th className="py-3 px-3">Register No</th>
+                      <th className="py-3 px-3">Category</th>
+                      <th className="py-3 px-3">Today Attendance</th>
+                      <th className="py-3 px-4 text-right">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-olive/50">
+                    {branchStaff.map((sf) => (
+                      <tr key={sf.id} className="hover:bg-cream-off/60">
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={sf.fullName} photoFileId={sf.photoFileId} size="sm" />
+                            <span className="font-semibold text-ink">
+                              {sf.fullName}
+                              {sf.userId === user.id && (
+                                <span className="ml-1.5 rounded-full bg-olive-light px-2 py-0.5 text-[10px] font-semibold text-olive">
+                                  You
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{sf.registerNumber}</td>
+                        <td className="py-3 px-3 text-xs">{STAFF_CATEGORY_LABELS[sf.category as StaffCategory] ?? sf.category}</td>
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <StatusBadge status={sf.todayAttendance} />
+                            <span className="text-[11px] text-ink-secondary">({sf.attendanceStats?.percentage ?? 0}%)</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setActiveTab('staffs')}
+                            className="dd-btn-secondary py-1.5 px-3 text-xs"
+                          >
+                            View Profile
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {branchStaff.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="py-8 text-center text-xs text-ink-secondary">
+                          No staff members in this branch yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           <AttendanceCalendar
             year={attYear}
             month={attMonth}
@@ -351,12 +605,28 @@ export default function StaffDashboardPage() {
       {activeTab === 'students' && perms.has('VIEW_STUDENTS') && (
         <StudentsModule branchIdFilter={user.branchId ?? undefined} />
       )}
+      {activeTab === 'staffs' && isAdminStaff && perms.has('VIEW_STAFF') && (
+        <StaffsModule
+          branchIdFilter={user.branchId ?? undefined}
+          hideSalary
+          onMarkAttendance={
+            perms.has('MANAGE_ATTENDANCE')
+              ? () => {
+                  setAttEntryRole('STAFF');
+                  setActiveTab('att-entry');
+                }
+              : undefined
+          }
+        />
+      )}
       {activeTab === 'att-entry' && perms.has('MANAGE_ATTENDANCE') && (
         <AttendanceModule
           branches={branches}
           defaultBranchId={user.branchId ?? ''}
           canSwitchBranch={perms.has('VIEW_ALL_BRANCHES')}
-          allowedRoles={['STUDENT']}
+          allowedRoles={isAdminStaff ? ['STUDENT', 'STAFF'] : ['STUDENT']}
+          initialRole={attEntryRole}
+          currentUserId={user.id}
         />
       )}
       {activeTab === 'fees' && perms.has('VIEW_FEES') && (

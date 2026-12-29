@@ -20,13 +20,14 @@ export async function GET(req: NextRequest) {
 
     // Enforce visibility hierarchy:
     // - ADMIN roster: Founder only
-    // - STAFF roster: Founder & Admins only
+    // - STAFF roster: Founder, Admins, and Administration Staff (branch-scoped)
     // - STUDENT roster: Founder, Admins, & authorized Staff
+    const isAdminStaff = user.role === 'STAFF' && user.staffCategory === 'ADMINISTRATION';
     if (userRole === 'ADMIN' && user.role !== 'FOUNDER') {
       throw new AppError('Only the Founder can view Admin attendance details.', 403, 'FORBIDDEN');
     }
-    if (userRole === 'STAFF' && user.role !== 'FOUNDER' && user.role !== 'ADMIN') {
-      throw new AppError('Only Founder and Admins can view Staff attendance details.', 403, 'FORBIDDEN');
+    if (userRole === 'STAFF' && user.role !== 'FOUNDER' && user.role !== 'ADMIN' && !isAdminStaff) {
+      throw new AppError('Only Founder, Admins, and Administration Staff can view Staff attendance details.', 403, 'FORBIDDEN');
     }
 
     const branchId =
@@ -167,11 +168,12 @@ export async function POST(req: NextRequest) {
     const parsed = attendanceBatchSchema.parse(await req.json());
     assertBranchAccess(user, parsed.branchId);
 
+    const isAdminStaff = user.role === 'STAFF' && user.staffCategory === 'ADMINISTRATION';
     if (parsed.userRole === 'ADMIN' && user.role !== 'FOUNDER') {
       throw new AppError('Only the Founder can mark Admin attendance.', 403, 'FORBIDDEN');
     }
-    if (parsed.userRole === 'STAFF' && user.role !== 'FOUNDER' && user.role !== 'ADMIN') {
-      throw new AppError('Only Founder and Admins can mark Staff attendance.', 403, 'FORBIDDEN');
+    if (parsed.userRole === 'STAFF' && user.role !== 'FOUNDER' && user.role !== 'ADMIN' && !isAdminStaff) {
+      throw new AppError('Only Founder, Admins, and Administration Staff can mark Staff attendance.', 403, 'FORBIDDEN');
     }
 
     // Prevent users from marking their OWN attendance

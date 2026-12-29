@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Briefcase, Eye, Search } from 'lucide-react';
+import { Briefcase, CalendarCheck, Eye, Search } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
@@ -35,7 +35,15 @@ interface StaffRow {
   attendanceRecords: Array<{ id: string; date: string; status: string }>;
 }
 
-export function StaffsModule({ branchIdFilter }: { branchIdFilter?: string }) {
+export function StaffsModule({
+  branchIdFilter,
+  hideSalary = false,
+  onMarkAttendance,
+}: {
+  branchIdFilter?: string;
+  hideSalary?: boolean;
+  onMarkAttendance?: () => void;
+}) {
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [category, setCategory] = useState('ALL');
@@ -79,6 +87,11 @@ export function StaffsModule({ branchIdFilter }: { branchIdFilter?: string }) {
           <h2 className="text-xl font-bold text-olive">Staff Directory</h2>
           <p className="text-xs text-ink-secondary">Filter by staff category: Teaching, Administration, Managing, Accounting</p>
         </div>
+        {onMarkAttendance && (
+          <button type="button" onClick={onMarkAttendance} className="dd-btn-primary text-xs py-2 px-4">
+            <CalendarCheck className="h-4 w-4" /> Mark / Edit Staff Attendance
+          </button>
+        )}
       </div>
 
       {/* Category Filter Pills + Search */}
@@ -145,8 +158,17 @@ export function StaffsModule({ branchIdFilter }: { branchIdFilter?: string }) {
                   <StatusBadge status={s.todayAttendance} />
                 </div>
                 <div>
-                  <span className="text-ink-secondary block">This Month Salary</span>
-                  <StatusBadge status={s.currentMonthSalaryStatus} />
+                  {hideSalary ? (
+                    <>
+                      <span className="text-ink-secondary block">Attendance Rate</span>
+                      <span className="font-bold text-olive text-sm">{s.attendanceStats.percentage}%</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-ink-secondary block">This Month Salary</span>
+                      <StatusBadge status={s.currentMonthSalaryStatus} />
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -186,22 +208,40 @@ export function StaffsModule({ branchIdFilter }: { branchIdFilter?: string }) {
               </div>
             </div>
 
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-olive mb-2">Salary History</h4>
-              {selected.salaryRecords.length === 0 ? (
-                <p className="text-xs text-ink-secondary">No salary records for this year yet.</p>
-              ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {selected.salaryRecords.map((sr) => (
-                    <div key={`${sr.year}-${sr.month}`} className="rounded-lg border border-border-olive bg-cream-off p-2.5 text-xs">
-                      <p className="font-semibold text-ink">{getMonthLabel(sr.month)}</p>
-                      <p className="text-ink-secondary">{formatINR(sr.amount)}</p>
-                      <div className="mt-1"><StatusBadge status={sr.status} showIcon /></div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {hideSalary ? (
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-olive mb-2">Recent Attendance History</h4>
+                {selected.attendanceRecords.length === 0 ? (
+                  <p className="text-xs text-ink-secondary">No attendance records yet.</p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {selected.attendanceRecords.slice(0, 12).map((ar) => (
+                      <div key={ar.id} className="rounded-lg border border-border-olive bg-cream-off p-2.5 text-xs">
+                        <p className="font-semibold text-ink">{ar.date}</p>
+                        <div className="mt-1"><StatusBadge status={ar.status} /></div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-olive mb-2">Salary History</h4>
+                {selected.salaryRecords.length === 0 ? (
+                  <p className="text-xs text-ink-secondary">No salary records for this year yet.</p>
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {selected.salaryRecords.map((sr) => (
+                      <div key={`${sr.year}-${sr.month}`} className="rounded-lg border border-border-olive bg-cream-off p-2.5 text-xs">
+                        <p className="font-semibold text-ink">{getMonthLabel(sr.month)}</p>
+                        <p className="text-ink-secondary">{formatINR(sr.amount)}</p>
+                        <div className="mt-1"><StatusBadge status={sr.status} showIcon /></div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </Modal>

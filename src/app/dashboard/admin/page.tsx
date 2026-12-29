@@ -345,6 +345,7 @@ export default function AdminDashboardPage() {
           branches={branches}
           defaultBranchId={user.branchId ?? ''}
           canSwitchBranch={false}
+          currentUserId={user.id}
         />
       )}
 

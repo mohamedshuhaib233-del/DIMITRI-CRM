@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CalendarCheck, Check, Save } from 'lucide-react';
+import { CalendarCheck, Check, Pencil, Save } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -36,14 +36,18 @@ export function AttendanceModule({
   defaultBranchId,
   canSwitchBranch,
   allowedRoles = ['STUDENT', 'STAFF'],
+  initialRole,
+  currentUserId,
 }: {
   branches: Branch[];
   defaultBranchId: string;
   canSwitchBranch: boolean;
   allowedRoles?: Array<'STUDENT' | 'STAFF'>;
+  initialRole?: 'STUDENT' | 'STAFF';
+  currentUserId?: string;
 }) {
   const [branchId, setBranchId] = useState(defaultBranchId || branches[0]?.id || '');
-  const [userRole, setUserRole] = useState<'STUDENT' | 'STAFF'>(allowedRoles[0] ?? 'STUDENT');
+  const [userRole, setUserRole] = useState<'STUDENT' | 'STAFF'>(initialRole ?? allowedRoles[0] ?? 'STUDENT');
   const [date, setDate] = useState(getTodayIST());
   const [courseId, setCourseId] = useState('ALL');
   const [staffCategory, setStaffCategory] = useState('ALL');
@@ -60,6 +64,12 @@ export function AttendanceModule({
   useEffect(() => {
     if (!branchId && branches[0]?.id) setBranchId(branches[0].id);
   }, [branches, branchId]);
+
+  useEffect(() => {
+    if (initialRole && allowedRoles.includes(initialRole)) {
+      setUserRole(initialRole);
+    }
+  }, [initialRole]);
 
   useEffect(() => {
     if (!branchId) return;
@@ -107,17 +117,24 @@ export function AttendanceModule({
   }, [branchId, date, userRole, courseId, staffCategory]);
 
   const markAll = (st: 'PRESENT' | 'ABSENT' | 'LEAVE') => {
-    const next: Record<string, 'PRESENT' | 'ABSENT' | 'LEAVE'> = {};
-    for (const r of roster) next[r.userId] = st;
+    const next: Record<string, 'PRESENT' | 'ABSENT' | 'LEAVE'> = { ...statuses };
+    for (const r of roster) {
+      if (currentUserId && r.userId === currentUserId) continue;
+      next[r.userId] = st;
+    }
     setStatuses(next);
   };
 
+  const editableRoster = roster.filter((r) => !currentUserId || r.userId !== currentUserId);
+  const hasSavedEntries = editableRoster.some((r) => r.currentStatus !== 'NOT_MARKED');
+  const activeBranchName = branches.find((b) => b.id === branchId)?.name ?? '';
+
   const handleSave = async () => {
-    if (!roster.length) return;
+    if (!editableRoster.length) return;
     setSaving(true);
     setMessage(null);
     try {
-      const entries = roster.map((r) => ({
+      const entries = editableRoster.map((r) => ({
         userId: r.userId,
         status: statuses[r.userId] ?? 'PRESENT',
       }));
@@ -149,9 +166,16 @@ export function AttendanceModule({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-olive">Attendance Management</h2>
+          <h2 className="text-xl font-bold text-olive flex flex-wrap items-center gap-2">
+            Attendance Management
+            {activeBranchName && (
+              <span className="rounded-full bg-olive-light border border-border-olive px-3 py-0.5 text-xs font-semibold text-olive">
+                {activeBranchName} Branch
+              </span>
+            )}
+          </h2>
           <p className="text-xs text-ink-secondary">
-            Mark daily attendance, prevent duplicate records, and track correction audits
+            Mark daily attendance, edit saved entries anytime, and track correction audits
           </p>
         </div>
 
@@ -249,9 +273,9 @@ export function AttendanceModule({
             </button>
           </div>
 
-          <button type="button" onClick={handleSave} disabled={saving || roster.length === 0} className="dd-btn-primary">
+          <button type="button" onClick={handleSave} disabled={saving || editableRoster.length === 0} className="dd-btn-primary">
             <Save className="h-4 w-4" />
-            {saving ? 'Saving...' : 'Save Attendance'}
+            {saving ? 'Saving...' : hasSavedEntries ? 'Save / Update Attendance' : 'Save Attendance'}
           </button>
         </div>
 
@@ -283,13 +307,23 @@ export function AttendanceModule({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-olive/50">
-                {roster.map((r) => (
-                  <tr key={r.userId}>
+                {roster.map((r) => {
+                  const isSelf = Boolean(currentUserId && r.userId === currentUserId);
+                  const isEdited = r.currentStatus !== 'NOT_MARKED' && statuses[r.userId] !== r.currentStatus;
+                  return (
+                  <tr key={r.userId} className={isSelf ? 'bg-cream-off/50' : isEdited ? 'bg-amber-50/40' : ''}>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5">
                         <Avatar name={r.fullName} photoFileId={r.photoFileId} size="sm" />
                         <div>
-                          <p className="font-semibold text-ink">{r.fullName}</p>
+                          <p className="font-semibold text-ink flex items-center gap-1.5">
+                            {r.fullName}
+                            {isSelf && (
+                              <span className="rounded-full bg-olive-light px-2 py-0.5 text-[10px] font-semibold text-olive">
+                                You
+                              </span>
+                            )}
+                          </p>
                           <p className="text-[11px] font-mono text-ink-secondary">{r.registerNumber}</p>
                         </div>
                       </div>
@@ -300,8 +334,16 @@ export function AttendanceModule({
                       {r.markedByName && (
                         <span className="block text-[10px] text-ink-secondary mt-0.5">by {r.markedByName}</span>
                       )}
+                      {isEdited && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-status-warning mt-0.5">
+                          <Pencil className="h-2.5 w-2.5" /> Edited (unsaved)
+                        </span>
+                      )}
                     </td>
                     <td className="py-3 px-3">
+                      {isSelf ? (
+                        <span className="text-xs text-ink-secondary italic">Cannot mark own attendance</span>
+                      ) : (
                       <div className="inline-flex rounded-lg border border-border-olive overflow-hidden">
                         {(['PRESENT', 'ABSENT', 'LEAVE'] as const).map((st) => {
                           const active = statuses[r.userId] === st;
@@ -326,9 +368,11 @@ export function AttendanceModule({
                           );
                         })}
                       </div>
+                      )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

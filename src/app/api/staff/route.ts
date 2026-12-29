@@ -1,15 +1,18 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, requireRole, requireSession } from '@/lib/auth';
-import { handleApiError, jsonOk } from '@/lib/api-helpers';
+import { requirePermission, requireSession } from '@/lib/auth';
+import { AppError, handleApiError, jsonOk } from '@/lib/api-helpers';
 import { computeAttendanceStats } from '@/lib/finance';
 import { getNowISTParts, getTodayIST } from '@/lib/constants';
 
 export async function GET(req: NextRequest) {
   try {
     const user = await requireSession();
-    // Only Founder and Admins can view Staff details
-    requireRole(user, ['FOUNDER', 'ADMIN']);
+    // Founder, Admins, and Administration Staff can view Staff directory (branch-scoped)
+    const isAdminStaff = user.role === 'STAFF' && user.staffCategory === 'ADMINISTRATION';
+    if (user.role !== 'FOUNDER' && user.role !== 'ADMIN' && !isAdminStaff) {
+      throw new AppError('You do not have permission to view Staff details.', 403, 'FORBIDDEN');
+    }
     requirePermission(user, 'VIEW_STAFF');
 
     const sp = req.nextUrl.searchParams;
@@ -49,6 +52,7 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: 'desc' },
     });
 
+    const hideSalary = isAdminStaff;
     let list = staff.map((s) => {
       const todayRec = s.user.attendanceRecords.find((a) => a.date === todayStr);
       const currentMonthSal = s.user.salaryRecords.find((r) => r.month === month);
@@ -64,11 +68,11 @@ export async function GET(req: NextRequest) {
         branch: s.branch,
         category: s.category,
         designation: s.designation,
-        baseSalary: s.baseSalary,
+        baseSalary: hideSalary ? 0 : s.baseSalary,
         todayAttendance: todayRec?.status ?? 'NOT_MARKED',
         attendanceStats: computeAttendanceStats(s.user.attendanceRecords),
-        currentMonthSalaryStatus: currentMonthSal?.status ?? 'PENDING',
-        salaryRecords: s.user.salaryRecords,
+        currentMonthSalaryStatus: hideSalary ? 'HIDDEN' : (currentMonthSal?.status ?? 'PENDING'),
+        salaryRecords: hideSalary ? [] : s.user.salaryRecords,
         attendanceRecords: s.user.attendanceRecords.slice(0, 30),
       };
     });

@@ -69,7 +69,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Permission[]> = {
 
 export const DEFAULT_STAFF_CATEGORY_PERMISSIONS: Record<string, Permission[]> = {
   TEACHING: ['VIEW_STUDENTS'],
-  ADMINISTRATION: ['VIEW_STUDENTS', 'MANAGE_STUDENTS', 'MANAGE_ATTENDANCE'],
+  ADMINISTRATION: ['VIEW_STUDENTS', 'MANAGE_STUDENTS', 'VIEW_STAFF', 'MANAGE_ATTENDANCE'],
   MANAGING: ['VIEW_STUDENTS'],
   ACCOUNTING: [
     'VIEW_STUDENTS',
@@ -139,12 +139,15 @@ export async function getUserPermissions(user: PermissionSubject): Promise<Set<P
 
   // Strict hierarchy enforcement:
   // - STUDENTS can ONLY view their own details (no cross-user permissions).
-  // - STAFF can ONLY view STUDENTS' details (never Staff/Admin details or salaries).
+  // - STAFF can view STUDENTS; only ADMINISTRATION staff can also view STAFF directory & mark STAFF attendance.
+  // - Staff can NEVER view/manage colleague salaries, manage users, approve accounts, or edit permissions.
   if (user.role === 'STUDENT') {
     return new Set<Permission>();
   }
   if (user.role === 'STAFF') {
-    granted.delete('VIEW_STAFF');
+    if (user.staffCategory !== 'ADMINISTRATION') {
+      granted.delete('VIEW_STAFF');
+    }
     granted.delete('MANAGE_STAFF');
     granted.delete('VIEW_SALARIES');
     granted.delete('MANAGE_SALARIES');
