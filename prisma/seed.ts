@@ -69,69 +69,48 @@ async function main() {
   const prevMonthDate = new Date(Date.UTC(year, month - 3, 1));
   const startStr = prevMonthDate.toISOString().slice(0, 10);
 
-  // 3. Seed courses across all 3 branches
-  const courseDefs = [
+  // 3. Seed the 4 official courses across all 3 branches
+  const officialCourseTemplates = [
     {
-      branchSlug: 'nilambur',
-      name: 'Diploma in Interior Design',
-      code: 'ID-101',
-      duration: '1_YEAR' as const,
-      admissionFee: 10000,
-      monthlyFee: 4500,
-      otherFee: 2500,
-      description: 'Comprehensive spatial planning, CAD drafting, lighting, and material styling.',
-    },
-    {
-      branchSlug: 'nilambur',
-      name: 'Fashion Design & Merchandising',
-      code: 'FD-102',
-      duration: '8_MONTHS' as const,
-      admissionFee: 8000,
-      monthlyFee: 3800,
-      otherFee: 2000,
-      description: 'Pattern making, garment construction, textile science, and retail curation.',
-    },
-    {
-      branchSlug: 'calicut',
-      name: 'Advanced Graphic & Brand Design',
-      code: 'GD-201',
-      duration: '1_YEAR' as const,
-      admissionFee: 12000,
-      monthlyFee: 5000,
-      otherFee: 3000,
-      description: 'Typography, brand identity systems, UI layout, and print production.',
-    },
-    {
-      branchSlug: 'calicut',
-      name: 'B.Voc Architectural Visualization',
-      code: 'AV-202',
+      name: 'B.S.C Interior Designing',
+      code: 'BSC-ID',
       duration: '3_YEARS' as const,
       admissionFee: 15000,
       monthlyFee: 5500,
       otherFee: 4000,
-      description: '3D rendering, BIM workflows, structural visualization, and studio practice.',
+      description: '3-year degree program covering spatial design, architecture basics, materials, lighting, and studio projects.',
     },
     {
-      branchSlug: 'edakkara',
-      name: 'Certificate in CAD & Drafting',
-      code: 'CAD-301',
-      duration: '8_MONTHS' as const,
-      admissionFee: 6000,
-      monthlyFee: 3200,
-      otherFee: 1500,
-      description: 'Technical architectural drafting, 2D/3D AutoCAD, and site documentation.',
+      name: 'Diploma in Interior Designing',
+      code: 'DIP-ID',
+      duration: '1_YEAR' as const,
+      admissionFee: 10000,
+      monthlyFee: 4500,
+      otherFee: 2500,
+      description: '1-year diploma covering interior planning, CAD drafting, furniture styling, and residential/commercial design.',
     },
     {
-      branchSlug: 'edakkara',
-      name: 'Diploma in Visual Arts & Styling',
-      code: 'VA-302',
+      name: 'Diploma in Architectural Visualization',
+      code: 'DIP-AV',
       duration: '2_YEARS' as const,
-      admissionFee: 9000,
-      monthlyFee: 4000,
-      otherFee: 2200,
-      description: 'Fine arts foundation, color theory, photography styling, and exhibition design.',
+      admissionFee: 12000,
+      monthlyFee: 5000,
+      otherFee: 3000,
+      description: '2-year diploma in 3D architectural modeling, rendering, BIM workflows, and photorealistic visualization.',
+    },
+    {
+      name: 'AI Integrated Fashion Designing',
+      code: 'AI-FD',
+      duration: '1_YEAR' as const,
+      admissionFee: 10000,
+      monthlyFee: 4200,
+      otherFee: 2500,
+      description: '1-year program blending fashion design, garment construction, and AI-powered concept & textile workflows.',
     },
   ];
+  const courseDefs = ['nilambur', 'calicut', 'edakkara'].flatMap((branchSlug) =>
+    officialCourseTemplates.map((t) => ({ branchSlug, ...t }))
+  );
 
   const coursesByCode: Record<string, { id: string; branchId: string; name: string; duration: string; startDate: Date; endDate: Date; admissionFee: number; monthlyFee: number; otherFee: number }> = {};
   for (const cd of courseDefs) {

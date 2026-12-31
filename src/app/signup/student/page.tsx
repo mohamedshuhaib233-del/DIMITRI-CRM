@@ -81,6 +81,7 @@ function StudentSignupForm() {
             const first: CourseItem = j.data[0];
             setCourseId(first.id);
             setCourseDuration(first.duration);
+            setCourseEndDate(computeSuggestedEndDate(courseStartDate, first.duration));
           } else {
             setCourseId('');
           }
@@ -283,12 +284,17 @@ function StudentSignupForm() {
           </div>
 
           <div>
-            <label className="dd-label">Course Duration *</label>
+            <label className="dd-label">
+              Course Duration * {selectedCourse ? '(Auto-filled)' : ''}
+            </label>
             <select
-              value={courseDuration}
+              value={selectedCourse ? selectedCourse.duration : courseDuration}
               onChange={(e) => handleDurationChange(e.target.value as CourseDuration)}
+              disabled={Boolean(selectedCourse)}
               required
-              className="dd-input"
+              className={`dd-input ${
+                selectedCourse ? 'bg-cream-off font-semibold text-olive cursor-not-allowed' : ''
+              }`}
             >
               {COURSE_DURATIONS.map((d) => (
                 <option key={d} value={d}>
@@ -296,6 +302,11 @@ function StudentSignupForm() {
                 </option>
               ))}
             </select>
+            {selectedCourse && (
+              <p className="text-[11px] text-ink-secondary mt-1">
+                Automatically set to <strong className="text-olive">{COURSE_DURATION_LABELS[selectedCourse.duration]}</strong> for {selectedCourse.name}.
+              </p>
+            )}
           </div>
 
           <div>

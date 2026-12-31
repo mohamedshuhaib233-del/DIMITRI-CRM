@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
             create: {
               branchId: branch.id,
               courseId: course.id,
-              courseDuration: parsed.courseDuration,
+              courseDuration: course.duration,
               courseStartDate: startDate,
               courseEndDate: endDate,
             },
