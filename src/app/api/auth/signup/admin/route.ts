@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       const created = await tx.user.create({
         data: {
           role: 'ADMIN',
-          status: 'PENDING_APPROVAL',
+          status: 'ACTIVE',
           fullName: parsed.fullName.trim(),
           registerNumber: regNo,
           phone: normalizedPhone,
@@ -64,21 +64,13 @@ export async function POST(req: NextRequest) {
         data: { ownerUserId: created.id, branchId: branch.id },
       });
 
-      await tx.userApproval.create({
-        data: {
-          userId: created.id,
-          branchId: branch.id,
-          status: 'PENDING',
-        },
-      });
-
       await notifyFounder(
         {
           branchId: branch.id,
-          type: 'APPROVAL',
-          title: 'New Admin Approval Request',
-          message: `${created.fullName} (${regNo}) registered as Admin for ${branch.name} branch and is awaiting your approval.`,
-          link: '/dashboard/founder?tab=users',
+          type: 'REGISTRATION',
+          title: 'New Admin Registered',
+          message: `${created.fullName} (${regNo}) registered as Admin for ${branch.name} branch and is now active.`,
+          link: '/dashboard/founder?tab=admins',
         },
         tx
       );
@@ -90,7 +82,7 @@ export async function POST(req: NextRequest) {
           action: 'ADMIN_REGISTERED',
           entityType: 'User',
           entityId: created.id,
-          details: `Pending approval for ${branch.name}`,
+          details: `Registered and activated for ${branch.name}`,
         },
         tx
       );
@@ -102,7 +94,7 @@ export async function POST(req: NextRequest) {
       {
         id: user.id,
         status: user.status,
-        message: 'Admin registration submitted successfully. Your account is Pending Approval by the Founder.',
+        message: 'Admin account created successfully! You can now log in right away.',
       },
       201
     );

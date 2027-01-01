@@ -27,9 +27,6 @@ export async function POST(req: NextRequest) {
       if (!user) {
         throw new AppError('Account not found. Please complete Founder signup first.', 404, 'ACCOUNT_NOT_FOUND');
       }
-      if (user.status === 'PENDING_APPROVAL') {
-        throw new AppError('Your account is pending approval.', 403, 'PENDING_APPROVAL');
-      }
       if (user.status === 'DISABLED') {
         throw new AppError('Your account has been disabled. Contact support.', 403, 'ACCOUNT_DISABLED');
       }
@@ -77,10 +74,6 @@ export async function POST(req: NextRequest) {
 
     if (user.branchId !== parsed.branchId) {
       throw new AppError('Incorrect branch selected for this account.', 403, 'INCORRECT_BRANCH');
-    }
-
-    if (user.status === 'PENDING_APPROVAL') {
-      throw new AppError('Your account is pending approval. Access will be activated once approved by the Founder.', 403, 'PENDING_APPROVAL');
     }
 
     if (user.status === 'DISABLED') {

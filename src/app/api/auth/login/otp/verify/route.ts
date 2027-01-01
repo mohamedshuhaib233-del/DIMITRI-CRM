@@ -24,9 +24,6 @@ export async function POST(req: NextRequest) {
     if (!user) {
       throw new AppError('No account found with this phone number.', 404, 'ACCOUNT_NOT_FOUND');
     }
-    if (user.status === 'PENDING_APPROVAL') {
-      throw new AppError('Your account is pending approval by the Founder.', 403, 'PENDING_APPROVAL');
-    }
     if (user.status === 'DISABLED') {
       throw new AppError('Your account has been disabled.', 403, 'ACCOUNT_DISABLED');
     }

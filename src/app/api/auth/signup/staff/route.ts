@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
       const created = await tx.user.create({
         data: {
           role: 'STAFF',
-          status: 'PENDING_APPROVAL',
+          status: 'ACTIVE',
           fullName: parsed.fullName.trim(),
           registerNumber: regNo,
           phone: normalizedPhone,
@@ -65,21 +65,13 @@ export async function POST(req: NextRequest) {
         data: { ownerUserId: created.id, branchId: branch.id },
       });
 
-      await tx.userApproval.create({
-        data: {
-          userId: created.id,
-          branchId: branch.id,
-          status: 'PENDING',
-        },
-      });
-
       await notifyFounder(
         {
           branchId: branch.id,
-          type: 'APPROVAL',
-          title: 'New Staff Approval Request',
-          message: `${created.fullName} (${regNo}) registered as ${catLabel} staff for ${branch.name} branch.`,
-          link: '/dashboard/founder?tab=users',
+          type: 'REGISTRATION',
+          title: 'New Staff Registered',
+          message: `${created.fullName} (${regNo}) registered as ${catLabel} staff for ${branch.name} branch and is now active.`,
+          link: '/dashboard/founder?tab=staffs',
         },
         tx
       );
@@ -102,7 +94,7 @@ export async function POST(req: NextRequest) {
           action: 'STAFF_REGISTERED',
           entityType: 'User',
           entityId: created.id,
-          details: `Category: ${parsed.category} | Branch: ${branch.name} | Pending Approval`,
+          details: `Category: ${parsed.category} | Branch: ${branch.name} | Active`,
         },
         tx
       );
@@ -114,7 +106,7 @@ export async function POST(req: NextRequest) {
       {
         id: user.id,
         status: user.status,
-        message: 'Staff registration submitted successfully. Permissions will activate once approved.',
+        message: 'Staff account created successfully! You can now log in right away.',
       },
       201
     );

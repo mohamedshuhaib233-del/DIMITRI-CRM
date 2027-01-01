@@ -384,8 +384,8 @@ export default function FounderDashboardPage() {
       {activeTab === 'users' && (
         <div className="space-y-5">
           <div>
-            <h2 className="text-xl font-bold text-olive">Account Approvals &amp; User Management</h2>
-            <p className="text-xs text-ink-secondary">Approve pending Admin and Staff registrations or manage account status</p>
+            <h2 className="text-xl font-bold text-olive">User Management</h2>
+            <p className="text-xs text-ink-secondary">View registered accounts and manage active or disabled status</p>
           </div>
           <div className="dd-card overflow-hidden">
             <div className="overflow-x-auto">
