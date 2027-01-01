@@ -242,7 +242,13 @@ export default function FounderDashboardPage() {
             <StatCard label="Total Students" value={t.totalStudents} icon={GraduationCap} onClick={() => setActiveTab('students')} />
             <StatCard label="Total Staff" value={t.totalStaff} icon={Briefcase} onClick={() => setActiveTab('staffs')} />
             <StatCard label="Total Admins" value={t.totalAdmins} icon={Shield} onClick={() => setActiveTab('admins')} />
-            <StatCard label="Active Courses" value={t.activeCourses} icon={BookOpen} onClick={() => setActiveTab('courses')} />
+            <StatCard
+              label="Active Courses"
+              value={t.activeCourses}
+              subtitle={branchFilter === 'ALL' ? `Offered across ${t.totalBranches} branches` : undefined}
+              icon={BookOpen}
+              onClick={() => setActiveTab('courses')}
+            />
             <StatCard label="Fees Collected" value={formatINR(t.totalFeesCollected)} icon={CreditCard} tone="success" onClick={() => setActiveTab('fees')} />
             <StatCard label="Outstanding Fees" value={formatINR(t.totalOutstandingFees)} icon={CreditCard} tone="warning" onClick={() => setActiveTab('fees')} />
             <StatCard label="Total Income" value={formatINR(t.totalIncome)} icon={Wallet} tone="success" onClick={() => setActiveTab('account-books')} />

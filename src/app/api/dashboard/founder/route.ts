@@ -30,10 +30,9 @@ export async function GET(req: NextRequest) {
       by: ['branchId'],
       _count: { _all: true },
     });
-    const courseGroups = await prisma.course.groupBy({
-      by: ['branchId'],
+    const activeCourseCodesRows = await prisma.course.findMany({
       where: { status: 'ACTIVE' },
-      _count: { _all: true },
+      select: { branchId: true, code: true },
     });
     const todayAttAll = await prisma.attendanceRecord.findMany({
       where: { date: todayStr },
@@ -52,7 +51,10 @@ export async function GET(req: NextRequest) {
     const studentMap = new Map(studentGroups.map((g) => [g.branchId, g._count._all]));
     const staffMap = new Map(staffGroups.map((g) => [g.branchId, g._count._all]));
     const adminMap = new Map(adminGroups.map((g) => [g.branchId, g._count._all]));
-    const courseMap = new Map(courseGroups.map((g) => [g.branchId, g._count._all]));
+    const courseMap = new Map<string, number>();
+    for (const c of activeCourseCodesRows) {
+      courseMap.set(c.branchId, (courseMap.get(c.branchId) ?? 0) + 1);
+    }
     const feeMap = new Map(feeGroups.map((g) => [g.branchId, g._sum]));
 
     const branchSummaries = branches.map((b) => {
@@ -93,12 +95,19 @@ export async function GET(req: NextRequest) {
         ? branchSummaries.filter((b) => b.id === branchIdFilter)
         : branchSummaries;
 
+    const activeBranchIds = new Set(activeSet.map((b) => b.id));
+    const uniqueActiveCourseCount = new Set(
+      activeCourseCodesRows
+        .filter((c) => activeBranchIds.has(c.branchId))
+        .map((c) => c.code.toUpperCase())
+    ).size;
+
     const totals = {
       totalBranches: branches.length,
       totalStudents: activeSet.reduce((s, b) => s + b.totalStudents, 0),
       totalStaff: activeSet.reduce((s, b) => s + b.totalStaff, 0),
       totalAdmins: activeSet.reduce((s, b) => s + b.totalAdmins, 0),
-      activeCourses: activeSet.reduce((s, b) => s + b.activeCourses, 0),
+      activeCourses: uniqueActiveCourseCount,
       totalFeesCollected: activeSet.reduce((s, b) => s + b.feesCollected, 0),
       totalOutstandingFees: activeSet.reduce((s, b) => s + b.pendingFees, 0),
       totalIncome: activeSet.reduce((s, b) => s + b.totalIncome, 0),
