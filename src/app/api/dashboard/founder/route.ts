@@ -17,59 +17,76 @@ export async function GET(req: NextRequest) {
     const order = ['NILAMBUR', 'CALICUT', 'EDAKKARA'];
     branches.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
 
-    const branchSummaries = await Promise.all(
-      branches.map(async (b) => {
-        const [
-          students,
-          staff,
-          admins,
-          courses,
-          todayAtt,
-          feeAgg,
-          txns,
-        ] = await Promise.all([
-          prisma.studentProfile.count({ where: { branchId: b.id } }),
-          prisma.staffProfile.count({ where: { branchId: b.id } }),
-          prisma.adminProfile.count({ where: { branchId: b.id } }),
-          prisma.course.count({ where: { branchId: b.id, status: 'ACTIVE' } }),
-          prisma.attendanceRecord.findMany({ where: { branchId: b.id, date: todayStr } }),
-          prisma.feeRecord.aggregate({
-            where: { branchId: b.id },
-            _sum: { totalAmount: true, paidAmount: true, balance: true },
-          }),
-          prisma.accountTransaction.findMany({
-            where: { branchId: b.id, status: 'CONFIRMED' },
-          }),
-        ]);
+    // Execute grouped queries sequentially so serverless poolers with connection_limit=1 never hit P2024 timeouts
+    const studentGroups = await prisma.studentProfile.groupBy({
+      by: ['branchId'],
+      _count: { _all: true },
+    });
+    const staffGroups = await prisma.staffProfile.groupBy({
+      by: ['branchId'],
+      _count: { _all: true },
+    });
+    const adminGroups = await prisma.adminProfile.groupBy({
+      by: ['branchId'],
+      _count: { _all: true },
+    });
+    const courseGroups = await prisma.course.groupBy({
+      by: ['branchId'],
+      where: { status: 'ACTIVE' },
+      _count: { _all: true },
+    });
+    const todayAttAll = await prisma.attendanceRecord.findMany({
+      where: { date: todayStr },
+      select: { branchId: true, status: true },
+    });
+    const feeGroups = await prisma.feeRecord.groupBy({
+      by: ['branchId'],
+      _sum: { totalAmount: true, paidAmount: true, balance: true },
+    });
+    const allTxns = await prisma.accountTransaction.findMany({
+      where: { status: 'CONFIRMED' },
+      select: { branchId: true, direction: true, section: true, amount: true, year: true, month: true },
+    });
+    const pendingApprovals = await prisma.userApproval.count({ where: { status: 'PENDING' } });
 
-        const totalIncome = txns.filter((t) => t.direction === 'INCOME').reduce((s, t) => s + t.amount, 0);
-        const totalExpenses = txns.filter((t) => t.direction === 'EXPENSE').reduce((s, t) => s + t.amount, 0);
-        const salaryExpenses = txns
-          .filter((t) => t.section === 'STAFF_SALARY' || t.section === 'ADMIN_SALARY')
-          .reduce((s, t) => s + t.amount, 0);
-        const otherExpenses = totalExpenses - salaryExpenses;
+    const studentMap = new Map(studentGroups.map((g) => [g.branchId, g._count._all]));
+    const staffMap = new Map(staffGroups.map((g) => [g.branchId, g._count._all]));
+    const adminMap = new Map(adminGroups.map((g) => [g.branchId, g._count._all]));
+    const courseMap = new Map(courseGroups.map((g) => [g.branchId, g._count._all]));
+    const feeMap = new Map(feeGroups.map((g) => [g.branchId, g._sum]));
 
-        return {
-          id: b.id,
-          name: b.name,
-          slug: b.slug,
-          code: b.code,
-          totalStudents: students,
-          totalStaff: staff,
-          totalAdmins: admins,
-          activeCourses: courses,
-          todayPresent: todayAtt.filter((a) => a.status === 'PRESENT').length,
-          todayMarked: todayAtt.length,
-          feesCollected: feeAgg._sum.paidAmount ?? 0,
-          pendingFees: feeAgg._sum.balance ?? 0,
-          salaryExpenses,
-          otherExpenses,
-          totalIncome,
-          totalExpenses,
-          netBalance: totalIncome - totalExpenses,
-        };
-      })
-    );
+    const branchSummaries = branches.map((b) => {
+      const todayAtt = todayAttAll.filter((a) => a.branchId === b.id);
+      const txns = allTxns.filter((t) => t.branchId === b.id);
+      const feeSum = feeMap.get(b.id);
+
+      const totalIncome = txns.filter((t) => t.direction === 'INCOME').reduce((s, t) => s + t.amount, 0);
+      const totalExpenses = txns.filter((t) => t.direction === 'EXPENSE').reduce((s, t) => s + t.amount, 0);
+      const salaryExpenses = txns
+        .filter((t) => t.section === 'STAFF_SALARY' || t.section === 'ADMIN_SALARY')
+        .reduce((s, t) => s + t.amount, 0);
+      const otherExpenses = totalExpenses - salaryExpenses;
+
+      return {
+        id: b.id,
+        name: b.name,
+        slug: b.slug,
+        code: b.code,
+        totalStudents: studentMap.get(b.id) ?? 0,
+        totalStaff: staffMap.get(b.id) ?? 0,
+        totalAdmins: adminMap.get(b.id) ?? 0,
+        activeCourses: courseMap.get(b.id) ?? 0,
+        todayPresent: todayAtt.filter((a) => a.status === 'PRESENT').length,
+        todayMarked: todayAtt.length,
+        feesCollected: feeSum?.paidAmount ?? 0,
+        pendingFees: feeSum?.balance ?? 0,
+        salaryExpenses,
+        otherExpenses,
+        totalIncome,
+        totalExpenses,
+        netBalance: totalIncome - totalExpenses,
+      };
+    });
 
     const activeSet =
       branchIdFilter && branchIdFilter !== 'ALL'
@@ -89,16 +106,12 @@ export async function GET(req: NextRequest) {
       netBalance: activeSet.reduce((s, b) => s + b.netBalance, 0),
     };
 
-    const pendingApprovals = await prisma.userApproval.count({ where: { status: 'PENDING' } });
-
-    // Monthly trend chart for current year
-    const monthlyTxns = await prisma.accountTransaction.findMany({
-      where: {
-        year,
-        status: 'CONFIRMED',
-        ...(branchIdFilter && branchIdFilter !== 'ALL' ? { branchId: branchIdFilter } : {}),
-      },
-    });
+    // Monthly trend chart for current year (reusing allTxns)
+    const monthlyTxns = allTxns.filter(
+      (t) =>
+        t.year === year &&
+        (!branchIdFilter || branchIdFilter === 'ALL' || t.branchId === branchIdFilter)
+    );
     const monthlySeries = Array.from({ length: month }, (_, idx) => {
       const m = idx + 1;
       const slice = monthlyTxns.filter((t) => t.month === m);

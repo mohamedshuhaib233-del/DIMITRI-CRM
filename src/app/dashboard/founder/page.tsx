@@ -54,12 +54,13 @@ export default function FounderDashboardPage() {
   const [selectedCourseForStudents, setSelectedCourseForStudents] = useState<string | null>(null);
   const [confirmToggle, setConfirmToggle] = useState<{ userId: string; name: string; nextStatus: 'ACTIVE' | 'DISABLED' } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadAll = async (bFilter = branchFilter) => {
+    setLoadError(null);
     try {
-      const [sRes, bRes] = await Promise.all([fetch('/api/auth/session'), fetch('/api/branches')]);
+      const sRes = await fetch('/api/auth/session');
       const sJson = await sRes.json();
-      const bJson = await bRes.json();
       if (!sJson.ok || !sJson.data.user) {
         router.push('/login');
         return;
@@ -69,25 +70,35 @@ export default function FounderDashboardPage() {
         return;
       }
       setUser(sJson.data.user);
+
+      const bRes = await fetch('/api/branches');
+      const bJson = await bRes.json();
       if (bJson.ok) setBranches(bJson.data);
 
       const qs = bFilter !== 'ALL' ? `?branchId=${encodeURIComponent(bFilter)}` : '';
-      const [fRes, aRes, apRes, pRes] = await Promise.all([
-        fetch(`/api/dashboard/founder${qs}`),
+      const fRes = await fetch(`/api/dashboard/founder${qs}`);
+      const fJson = await fRes.json();
+      if (!fRes.ok || !fJson.ok) {
+        setLoadError(fJson.error || 'Could not load Founder dashboard data. Please try again.');
+        return;
+      }
+      setData(fJson.data);
+
+      const [aRes, apRes, pRes] = await Promise.all([
         fetch(`/api/admins${qs}`),
         fetch('/api/approvals'),
         fetch('/api/permissions'),
       ]);
-      const [fJson, aJson, apJson, pJson] = await Promise.all([
-        fRes.json(),
-        aRes.json(),
-        apRes.json(),
-        pRes.json(),
+      const [aJson, apJson, pJson] = await Promise.all([
+        aRes.json().catch(() => ({ ok: false })),
+        apRes.json().catch(() => ({ ok: false })),
+        pRes.json().catch(() => ({ ok: false })),
       ]);
-      if (fJson.ok) setData(fJson.data);
       if (aJson.ok) setAdmins(aJson.data);
       if (apJson.ok) setApprovals(apJson.data);
       if (pJson.ok) setPermMatrix(pJson.data);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Network error loading Founder dashboard.');
     } finally {
       setLoading(false);
     }
@@ -125,6 +136,36 @@ export default function FounderDashboardPage() {
     });
     loadAll();
   };
+
+  if (loadError && !data) {
+    return (
+      <div className="min-h-screen bg-cream-off flex items-center justify-center p-4">
+        <div className="max-w-md w-full dd-card p-6 text-center space-y-4">
+          <h2 className="font-serif text-2xl font-bold text-olive">Unable to Load Dashboard</h2>
+          <p className="text-xs text-ink-secondary leading-relaxed">{loadError}</p>
+          <div className="flex flex-col sm:flex-row gap-2 justify-center">
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                loadAll();
+              }}
+              className="dd-btn-primary text-xs px-5 py-2.5"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/login')}
+              className="dd-btn-secondary text-xs px-5 py-2.5"
+            >
+              Back to Login
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (loading || !user || !data) {
     return (

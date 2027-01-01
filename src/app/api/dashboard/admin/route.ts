@@ -20,49 +20,36 @@ export async function GET(req: NextRequest) {
     const monthStart = new Date(Date.UTC(year, month - 1, 1));
     const nextMonthStart = new Date(Date.UTC(year, month, 1));
 
-    const [
-      branch,
-      totalStudents,
-      totalStaff,
-      activeCourses,
-      todayStudentAtt,
-      todayStaffAtt,
-      feeRecords,
-      monthFeePayments,
-      pendingSalaries,
-      monthlyBalance,
-      recentRegistrations,
-    ] = await Promise.all([
-      prisma.branch.findUnique({ where: { id: branchId } }),
-      prisma.studentProfile.count({ where: { branchId } }),
-      prisma.staffProfile.count({ where: { branchId } }),
-      prisma.course.count({ where: { branchId, status: 'ACTIVE' } }),
-      prisma.attendanceRecord.findMany({ where: { branchId, userRole: 'STUDENT', date: todayStr } }),
-      prisma.attendanceRecord.findMany({ where: { branchId, userRole: 'STAFF', date: todayStr } }),
-      prisma.feeRecord.findMany({ where: { branchId } }),
-      prisma.feePayment.aggregate({
-        where: { branchId, confirmed: true, paymentDate: { gte: monthStart, lt: nextMonthStart } },
-        _sum: { amount: true },
-      }),
-      prisma.salaryRecord.count({ where: { branchId, year, month, status: 'PENDING' } }),
-      prisma.monthlyBalance.findUnique({
-        where: { branchId_year_month: { branchId, year, month } },
-      }),
-      prisma.user.findMany({
-        where: { branchId, role: { in: ['STUDENT', 'STAFF'] } },
-        orderBy: { createdAt: 'desc' },
-        take: 6,
-        select: {
-          id: true,
-          fullName: true,
-          registerNumber: true,
-          role: true,
-          status: true,
-          photoFileId: true,
-          createdAt: true,
-        },
-      }),
-    ]);
+    // Run sequentially to avoid P2024 pool timeouts on serverless connection_limit=1
+    const branch = await prisma.branch.findUnique({ where: { id: branchId } });
+    const totalStudents = await prisma.studentProfile.count({ where: { branchId } });
+    const totalStaff = await prisma.staffProfile.count({ where: { branchId } });
+    const activeCourses = await prisma.course.count({ where: { branchId, status: 'ACTIVE' } });
+    const todayStudentAtt = await prisma.attendanceRecord.findMany({ where: { branchId, userRole: 'STUDENT', date: todayStr } });
+    const todayStaffAtt = await prisma.attendanceRecord.findMany({ where: { branchId, userRole: 'STAFF', date: todayStr } });
+    const feeRecords = await prisma.feeRecord.findMany({ where: { branchId } });
+    const monthFeePayments = await prisma.feePayment.aggregate({
+      where: { branchId, confirmed: true, paymentDate: { gte: monthStart, lt: nextMonthStart } },
+      _sum: { amount: true },
+    });
+    const pendingSalaries = await prisma.salaryRecord.count({ where: { branchId, year, month, status: 'PENDING' } });
+    const monthlyBalance = await prisma.monthlyBalance.findUnique({
+      where: { branchId_year_month: { branchId, year, month } },
+    });
+    const recentRegistrations = await prisma.user.findMany({
+      where: { branchId, role: { in: ['STUDENT', 'STAFF'] } },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+      select: {
+        id: true,
+        fullName: true,
+        registerNumber: true,
+        role: true,
+        status: true,
+        photoFileId: true,
+        createdAt: true,
+      },
+    });
 
     const pendingFeesAmount = feeRecords.reduce((s, r) => s + r.balance, 0);
     const overdueCount = feeRecords.filter(
