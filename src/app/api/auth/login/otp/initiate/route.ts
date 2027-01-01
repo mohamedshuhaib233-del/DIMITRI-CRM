@@ -34,6 +34,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (user.status === 'PENDING_APPROVAL') {
+      throw new AppError(
+        'Your account is pending approval by the Founder. Once approved, you can log in with OTP.',
+        403,
+        'PENDING_APPROVAL'
+      );
+    }
+
     if (user.status === 'DISABLED') {
       throw new AppError(
         'Your account has been disabled. Please contact your branch admin or Founder.',

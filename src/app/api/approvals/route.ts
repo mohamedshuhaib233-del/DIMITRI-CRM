@@ -21,8 +21,12 @@ export async function GET() {
         },
         decidedBy: { select: { fullName: true } },
       },
-      orderBy: [{ status: 'asc' }, { requestedAt: 'desc' }],
+      orderBy: { requestedAt: 'desc' },
     });
+
+    // Always place PENDING approval requests first
+    const statusOrder: Record<string, number> = { PENDING: 0, APPROVED: 1, REJECTED: 2 };
+    approvals.sort((a, b) => (statusOrder[a.status] ?? 9) - (statusOrder[b.status] ?? 9));
 
     return jsonOk(approvals);
   } catch (err) {

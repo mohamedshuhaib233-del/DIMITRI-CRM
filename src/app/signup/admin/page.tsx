@@ -84,10 +84,10 @@ function AdminSignupForm() {
   if (successMsg) {
     return (
       <div className="max-w-md w-full dd-card p-8 text-center space-y-4">
-        <div className="mx-auto h-14 w-14 rounded-full bg-emerald-50 text-status-success flex items-center justify-center">
+        <div className="mx-auto h-14 w-14 rounded-full bg-amber-50 text-status-warning flex items-center justify-center">
           <CheckCircle2 className="h-8 w-8" />
         </div>
-        <h2 className="font-serif text-2xl font-bold text-olive">Admin Account Created</h2>
+        <h2 className="font-serif text-2xl font-bold text-olive">Pending Founder Approval</h2>
         <p className="text-sm text-ink-secondary leading-relaxed">{successMsg}</p>
         <div className="pt-2 flex flex-col gap-2">
           <Link href={`/login?branchId=${encodeURIComponent(branchId)}`} className="dd-btn-primary w-full">
@@ -109,7 +109,7 @@ function AdminSignupForm() {
         </div>
         <div>
           <h1 className="font-serif text-2xl font-bold text-olive">Admin Registration</h1>
-          <p className="text-xs text-ink-secondary">All fields are mandatory · Instant login after registration</p>
+          <p className="text-xs text-ink-secondary">All fields are mandatory · Requires Founder approval</p>
         </div>
       </div>
 

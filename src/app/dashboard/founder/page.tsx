@@ -53,6 +53,8 @@ export default function FounderDashboardPage() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedCourseForStudents, setSelectedCourseForStudents] = useState<string | null>(null);
   const [confirmToggle, setConfirmToggle] = useState<{ userId: string; name: string; nextStatus: 'ACTIVE' | 'DISABLED' } | null>(null);
+  const [approvalBusyId, setApprovalBusyId] = useState<string | null>(null);
+  const [approvalMsg, setApprovalMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -108,13 +110,35 @@ export default function FounderDashboardPage() {
     loadAll();
   }, [branchFilter]);
 
-  const handleApprovalDecision = async (approvalId: string, decision: 'APPROVE' | 'REJECT') => {
-    await fetch('/api/approvals', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ approvalId, decision }),
-    });
-    loadAll();
+  const handleApprovalDecision = async (approvalId: string, decision: 'APPROVE' | 'REJECT', name?: string) => {
+    setApprovalBusyId(approvalId);
+    setApprovalMsg(null);
+    try {
+      const res = await fetch('/api/approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ approvalId, decision }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Could not update approval status.');
+      }
+      setApprovalMsg({
+        type: 'ok',
+        text:
+          decision === 'APPROVE'
+            ? `${name ? `${name} ` : 'Account '}approved and activated!`
+            : `${name ? `${name} ` : 'Account '}rejected and disabled.`,
+      });
+      await loadAll();
+    } catch (err) {
+      setApprovalMsg({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Approval action failed.',
+      });
+    } finally {
+      setApprovalBusyId(null);
+    }
   };
 
   const handleToggleUserStatus = async () => {
@@ -194,6 +218,7 @@ export default function FounderDashboardPage() {
   ];
 
   const t = data.totals;
+  const pendingApprovalsList = approvals.filter((ap) => ap.status === 'PENDING');
 
   return (
     <AppShell
@@ -237,6 +262,81 @@ export default function FounderDashboardPage() {
 
       {activeTab === 'dashboard' && (
         <div className="space-y-6">
+          {approvalMsg && (
+            <div
+              className={`rounded-xl px-4 py-3 text-xs font-semibold border ${
+                approvalMsg.type === 'ok'
+                  ? 'bg-emerald-50 text-status-success border-emerald-200'
+                  : 'bg-red-50 text-status-error border-red-200'
+              }`}
+            >
+              {approvalMsg.text}
+            </div>
+          )}
+
+          {pendingApprovalsList.length > 0 && (
+            <div className="dd-card overflow-hidden border-amber-300">
+              <div className="px-5 py-3.5 bg-amber-50/80 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-olive flex items-center gap-2">
+                    <UserCheck className="h-4 w-4 text-status-warning" />
+                    Pending Founder Approvals ({pendingApprovalsList.length})
+                  </h2>
+                  <p className="text-[11px] text-ink-secondary">
+                    Review and approve or reject newly registered Admin and Staff accounts
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('users')}
+                  className="dd-btn-secondary py-1.5 px-3 text-xs"
+                >
+                  Open User Management
+                </button>
+              </div>
+              <div className="divide-y divide-border-olive/50">
+                {pendingApprovalsList.map((ap) => (
+                  <div
+                    key={ap.id}
+                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Avatar name={ap.user.fullName} photoFileId={ap.user.photoFileId} size="sm" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-ink truncate">{ap.user.fullName}</p>
+                        <p className="text-[11px] text-ink-secondary">
+                          {ap.user.role}
+                          {ap.user.staffProfile ? ` · ${ap.user.staffProfile.category}` : ''} ·{' '}
+                          {ap.user.branch?.name ?? '—'} · <span className="font-mono">{ap.user.registerNumber}</span>
+                          {ap.user.phone ? ` · +91 ${ap.user.phone}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={approvalBusyId === ap.id}
+                        onClick={() => handleApprovalDecision(ap.id, 'APPROVE', ap.user.fullName)}
+                        className="dd-btn-primary py-1.5 px-3.5 text-xs"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {approvalBusyId === ap.id ? 'Saving...' : 'Approve'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={approvalBusyId === ap.id}
+                        onClick={() => handleApprovalDecision(ap.id, 'REJECT', ap.user.fullName)}
+                        className="dd-btn-danger py-1.5 px-3.5 text-xs"
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <StatCard label="Total Branches" value={t.totalBranches} icon={Building2} onClick={() => setActiveTab('branches')} />
             <StatCard label="Total Students" value={t.totalStudents} icon={GraduationCap} onClick={() => setActiveTab('students')} />
@@ -383,10 +483,30 @@ export default function FounderDashboardPage() {
 
       {activeTab === 'users' && (
         <div className="space-y-5">
-          <div>
-            <h2 className="text-xl font-bold text-olive">User Management</h2>
-            <p className="text-xs text-ink-secondary">View registered accounts and manage active or disabled status</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-bold text-olive flex items-center gap-2">
+                Account Approvals &amp; User Management
+                {pendingApprovalsList.length > 0 && (
+                  <span className="rounded-full bg-amber-100 text-status-warning border border-amber-300 px-2.5 py-0.5 text-xs font-bold">
+                    {pendingApprovalsList.length} pending
+                  </span>
+                )}
+              </h2>
+              <p className="text-xs text-ink-secondary">Approve or reject Admin and Staff registrations, or disable/reactivate accounts</p>
+            </div>
           </div>
+          {approvalMsg && (
+            <div
+              className={`rounded-xl px-4 py-3 text-xs font-semibold border ${
+                approvalMsg.type === 'ok'
+                  ? 'bg-emerald-50 text-status-success border-emerald-200'
+                  : 'bg-red-50 text-status-error border-red-200'
+              }`}
+            >
+              {approvalMsg.text}
+            </div>
+          )}
           <div className="dd-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
@@ -408,7 +528,10 @@ export default function FounderDashboardPage() {
                           <Avatar name={ap.user.fullName} photoFileId={ap.user.photoFileId} size="xs" />
                           <div>
                             <p className="font-semibold text-ink">{ap.user.fullName}</p>
-                            <p className="text-[11px] font-mono text-ink-secondary">{ap.user.registerNumber}</p>
+                            <p className="text-[11px] font-mono text-ink-secondary">
+                              {ap.user.registerNumber}
+                              {ap.user.phone ? ` · +91 ${ap.user.phone}` : ''}
+                            </p>
                           </div>
                         </div>
                       </td>
@@ -424,14 +547,17 @@ export default function FounderDashboardPage() {
                           <div className="inline-flex gap-2">
                             <button
                               type="button"
-                              onClick={() => handleApprovalDecision(ap.id, 'APPROVE')}
+                              disabled={approvalBusyId === ap.id}
+                              onClick={() => handleApprovalDecision(ap.id, 'APPROVE', ap.user.fullName)}
                               className="dd-btn-primary py-1.5 px-3 text-xs"
                             >
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {approvalBusyId === ap.id ? 'Saving...' : 'Approve'}
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleApprovalDecision(ap.id, 'REJECT')}
+                              disabled={approvalBusyId === ap.id}
+                              onClick={() => handleApprovalDecision(ap.id, 'REJECT', ap.user.fullName)}
                               className="dd-btn-danger py-1.5 px-3 text-xs"
                             >
                               <XCircle className="h-3.5 w-3.5" /> Reject
