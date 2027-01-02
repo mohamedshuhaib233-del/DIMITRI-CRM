@@ -48,6 +48,10 @@ export function StatusBadge({
   let cls = 'bg-olive-light text-olive border-olive-pale';
   if (['PAID', 'ACTIVE', 'PRESENT', 'APPROVED', 'CONFIRMED', 'COMPLETED'].includes(s)) {
     cls = 'bg-status-success/10 text-status-success border-status-success/30';
+  } else if (s === 'HALF_DAY') {
+    cls = 'bg-olive-light text-olive border-olive-pale';
+  } else if (s === 'LATE') {
+    cls = 'bg-orange-50 text-orange-700 border-orange-200';
   } else if (['PENDING', 'PENDING_APPROVAL', 'LEAVE', 'UPCOMING', 'NOT_MARKED', 'ONGOING'].includes(s)) {
     cls = 'bg-status-warning/10 text-status-warning border-status-warning/30';
   } else if (['OVERDUE', 'ABSENT', 'DISABLED', 'REJECTED', 'VOID', 'INACTIVE'].includes(s)) {

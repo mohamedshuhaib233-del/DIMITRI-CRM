@@ -157,7 +157,7 @@ export const attendanceBatchSchema = z.object({
   entries: z.array(
     z.object({
       userId: z.string().min(1),
-      status: z.enum(['PRESENT', 'ABSENT', 'LEAVE']),
+      status: z.enum(['PRESENT', 'HALF_DAY', 'LATE', 'ABSENT', 'LEAVE']),
       notes: z.string().max(200).optional(),
     })
   ).min(1, 'At least one attendance entry is required'),

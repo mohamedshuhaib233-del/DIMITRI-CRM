@@ -65,6 +65,12 @@ export function AttendanceCalendar({ year, month, records, onMonthChange }: Atte
           if (cell.status === 'PRESENT') {
             cls = 'bg-emerald-50 text-status-success border-emerald-200 font-semibold';
             dot = 'P';
+          } else if (cell.status === 'HALF_DAY') {
+            cls = 'bg-olive-light text-olive border-olive-pale font-semibold';
+            dot = 'HD';
+          } else if (cell.status === 'LATE') {
+            cls = 'bg-orange-50 text-orange-700 border-orange-200 font-semibold';
+            dot = 'LT';
           } else if (cell.status === 'ABSENT') {
             cls = 'bg-red-50 text-status-error border-red-200 font-semibold';
             dot = 'A';
@@ -87,6 +93,8 @@ export function AttendanceCalendar({ year, month, records, onMonthChange }: Atte
 
       <div className="mt-4 flex flex-wrap items-center gap-4 text-[11px] text-ink-secondary">
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-status-success" /> Present</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-olive" /> Half Day</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-orange-600" /> Late</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-status-error" /> Absent</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-status-warning" /> Leave</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-border-olive" /> Not Marked</span>

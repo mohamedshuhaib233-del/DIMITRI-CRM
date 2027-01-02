@@ -24,6 +24,12 @@ export function StatusBadge({ status, label, showIcon = false }: StatusBadgeProp
   if (['PAID', 'ACTIVE', 'PRESENT', 'APPROVED', 'CONFIRMED', 'COMPLETED', 'INCOME'].includes(s)) {
     cls = 'bg-emerald-50 text-status-success border-emerald-200';
     Icon = CheckCircle2;
+  } else if (s === 'HALF_DAY') {
+    cls = 'bg-olive-light text-olive border-olive-pale';
+    Icon = Clock;
+  } else if (s === 'LATE') {
+    cls = 'bg-orange-50 text-orange-700 border-orange-200';
+    Icon = Clock;
   } else if (['PENDING', 'PENDING_APPROVAL', 'LEAVE', 'ONGOING', 'UPCOMING'].includes(s)) {
     cls = 'bg-amber-50 text-status-warning border-amber-200';
     Icon = Clock;

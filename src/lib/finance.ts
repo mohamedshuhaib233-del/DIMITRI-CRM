@@ -55,18 +55,22 @@ export function computeCourseProgress(startDate: Date, endDate: Date) {
 export function computeAttendanceStats(records: Array<{ status: string }>) {
   // Do NOT count unmarked days as absences.
   const present = records.filter((r) => r.status === 'PRESENT').length;
+  const halfDay = records.filter((r) => r.status === 'HALF_DAY').length;
+  const late = records.filter((r) => r.status === 'LATE').length;
   const absent = records.filter((r) => r.status === 'ABSENT').length;
   const leave = records.filter((r) => r.status === 'LEAVE').length;
-  const totalWorkingDays = present + absent + leave;
-  const effectiveDenominator = present + absent; // Consistent leave policy: approved leave excused
+  const totalWorkingDays = present + halfDay + late + absent + leave;
+  // Consistent policy: approved leave excused, LATE counts as 1 attended day, HALF_DAY counts as 0.5 attended day
+  const effectiveAttended = present + late + halfDay * 0.5;
+  const effectiveDenominator = present + halfDay + late + absent;
   const percentage =
     effectiveDenominator > 0
-      ? Math.round((present / effectiveDenominator) * 100)
+      ? Math.min(100, Math.round((effectiveAttended / effectiveDenominator) * 100))
       : totalWorkingDays > 0
         ? 100
         : 0;
 
-  return { totalWorkingDays, present, absent, leave, percentage };
+  return { totalWorkingDays, present, halfDay, late, absent, leave, percentage };
 }
 
 /**

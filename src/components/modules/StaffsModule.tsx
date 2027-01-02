@@ -33,7 +33,15 @@ interface StaffRow {
   designation: string | null;
   baseSalary: number;
   todayAttendance: string;
-  attendanceStats: { totalWorkingDays: number; present: number; absent: number; leave: number; percentage: number };
+  attendanceStats: {
+    totalWorkingDays: number;
+    present: number;
+    halfDay?: number;
+    late?: number;
+    absent: number;
+    leave: number;
+    percentage: number;
+  };
   currentMonthSalaryStatus: string;
   salaryRecords: Array<{ month: number; year: number; amount: number; status: string; paidDate: string | null }>;
   attendanceRecords: Array<{ id: string; date: string; status: string }>;
@@ -310,7 +318,9 @@ export function StaffsModule({
                   </div>
                   <div className="rounded-lg bg-white px-2.5 py-1.5 border border-border-olive">
                     <span className="text-ink-secondary block">Attendance Rate</span>
-                    <strong className="text-olive">{selected.attendanceStats.percentage}% ({selected.attendanceStats.present}P / {selected.attendanceStats.absent}A / {selected.attendanceStats.leave}L)</strong>
+                    <strong className="text-olive">
+                      {selected.attendanceStats.percentage}% ({selected.attendanceStats.present}P / {selected.attendanceStats.halfDay ?? 0}HD / {selected.attendanceStats.late ?? 0}LT / {selected.attendanceStats.absent}A / {selected.attendanceStats.leave}L)
+                    </strong>
                   </div>
                   {!hideSalary && (
                     <div className="rounded-lg bg-white px-2.5 py-1.5 border border-border-olive">

@@ -20,6 +20,21 @@ export const BRAND = {
   },
 } as const;
 
+export const ATTENDANCE_STATUSES = ['PRESENT', 'HALF_DAY', 'LATE', 'ABSENT', 'LEAVE'] as const;
+export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
+
+export const STUDENT_ATTENDANCE_STATUSES = ['PRESENT', 'ABSENT', 'LEAVE'] as const;
+export const STAFF_ATTENDANCE_STATUSES = ['PRESENT', 'HALF_DAY', 'LATE', 'ABSENT', 'LEAVE'] as const;
+
+export const ATTENDANCE_STATUS_LABELS: Record<string, string> = {
+  PRESENT: 'Present',
+  HALF_DAY: 'Half Day',
+  LATE: 'Late',
+  ABSENT: 'Absent',
+  LEAVE: 'Leave',
+  NOT_MARKED: 'Not Marked',
+};
+
 export const ROLES = ['FOUNDER', 'ADMIN', 'STAFF', 'STUDENT'] as const;
 export type UserRole = (typeof ROLES)[number];
 

@@ -7,7 +7,16 @@ import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { DailyAttendanceList } from '@/components/modules/DailyAttendanceList';
-import { formatDateIST, getTodayIST, STAFF_CATEGORIES, STAFF_CATEGORY_LABELS } from '@/lib/constants';
+import {
+  ATTENDANCE_STATUS_LABELS,
+  type AttendanceStatus,
+  formatDateIST,
+  getTodayIST,
+  STAFF_ATTENDANCE_STATUSES,
+  STAFF_CATEGORIES,
+  STAFF_CATEGORY_LABELS,
+  STUDENT_ATTENDANCE_STATUSES,
+} from '@/lib/constants';
 
 interface Branch {
   id: string;
@@ -57,7 +66,7 @@ export function AttendanceModule({
   const [courses, setCourses] = useState<Course[]>([]);
 
   const [roster, setRoster] = useState<RosterEntry[]>([]);
-  const [statuses, setStatuses] = useState<Record<string, 'PRESENT' | 'ABSENT' | 'LEAVE'>>({});
+  const [statuses, setStatuses] = useState<Record<string, AttendanceStatus>>({});
   const [audits, setAudits] = useState<Array<{ id: string; previousStatus: string; newStatus: string; createdAt: string; changedBy: { fullName: string }; record: { date: string; user: { fullName: string } } }>>([]);
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
@@ -101,10 +110,11 @@ export function AttendanceModule({
       if (json.ok) {
         setRoster(json.data.roster);
         setAudits(json.data.recentAudits ?? []);
-        const init: Record<string, 'PRESENT' | 'ABSENT' | 'LEAVE'> = {};
+        const init: Record<string, AttendanceStatus> = {};
+        const validSet = new Set<string>(STAFF_ATTENDANCE_STATUSES);
         for (const r of json.data.roster as RosterEntry[]) {
-          if (r.currentStatus === 'PRESENT' || r.currentStatus === 'ABSENT' || r.currentStatus === 'LEAVE') {
-            init[r.userId] = r.currentStatus;
+          if (validSet.has(r.currentStatus)) {
+            init[r.userId] = r.currentStatus as AttendanceStatus;
           } else {
             init[r.userId] = 'PRESENT';
           }
@@ -120,8 +130,11 @@ export function AttendanceModule({
     loadRoster();
   }, [branchId, date, userRole, courseId, staffCategory]);
 
-  const markAll = (st: 'PRESENT' | 'ABSENT' | 'LEAVE') => {
-    const next: Record<string, 'PRESENT' | 'ABSENT' | 'LEAVE'> = { ...statuses };
+  const availableStatuses: readonly AttendanceStatus[] =
+    userRole === 'STAFF' ? STAFF_ATTENDANCE_STATUSES : STUDENT_ATTENDANCE_STATUSES;
+
+  const markAll = (st: AttendanceStatus) => {
+    const next: Record<string, AttendanceStatus> = { ...statuses };
     for (const r of roster) {
       if (currentUserId && r.userId === currentUserId) continue;
       next[r.userId] = st;
@@ -267,15 +280,16 @@ export function AttendanceModule({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-ink-secondary">Bulk Mark:</span>
-            <button type="button" onClick={() => markAll('PRESENT')} className="dd-btn-secondary py-1 px-2.5 text-xs">
-              All Present
-            </button>
-            <button type="button" onClick={() => markAll('ABSENT')} className="dd-btn-secondary py-1 px-2.5 text-xs">
-              All Absent
-            </button>
-            <button type="button" onClick={() => markAll('LEAVE')} className="dd-btn-secondary py-1 px-2.5 text-xs">
-              All Leave
-            </button>
+            {availableStatuses.map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => markAll(st)}
+                className="dd-btn-secondary py-1 px-2.5 text-xs"
+              >
+                All {ATTENDANCE_STATUS_LABELS[st]}
+              </button>
+            ))}
           </div>
 
           <button type="button" onClick={handleSave} disabled={saving || editableRoster.length === 0} className="dd-btn-primary">
@@ -349,26 +363,30 @@ export function AttendanceModule({
                       {isSelf ? (
                         <span className="text-xs text-ink-secondary italic">Cannot mark own attendance</span>
                       ) : (
-                      <div className="inline-flex rounded-lg border border-border-olive overflow-hidden">
-                        {(['PRESENT', 'ABSENT', 'LEAVE'] as const).map((st) => {
+                      <div className="inline-flex flex-wrap rounded-lg border border-border-olive overflow-hidden">
+                        {availableStatuses.map((st) => {
                           const active = statuses[r.userId] === st;
                           const activeCls =
                             st === 'PRESENT'
                               ? 'bg-status-success text-white'
-                              : st === 'ABSENT'
-                                ? 'bg-status-error text-white'
-                                : 'bg-status-warning text-white';
+                              : st === 'HALF_DAY'
+                                ? 'bg-olive text-cream'
+                                : st === 'LATE'
+                                  ? 'bg-orange-600 text-white'
+                                  : st === 'ABSENT'
+                                    ? 'bg-status-error text-white'
+                                    : 'bg-status-warning text-white';
                           return (
                             <button
                               key={st}
                               type="button"
                               onClick={() => setStatuses((prev) => ({ ...prev, [r.userId]: st }))}
-                              className={`px-3 py-1.5 text-xs font-semibold transition-colors inline-flex items-center gap-1 ${
+                              className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
                                 active ? activeCls : 'bg-white text-ink-secondary hover:bg-cream-off'
                               }`}
                             >
                               {active && <Check className="h-3 w-3" />}
-                              {st === 'PRESENT' ? 'Present' : st === 'ABSENT' ? 'Absent' : 'Leave'}
+                              {ATTENDANCE_STATUS_LABELS[st]}
                             </button>
                           );
                         })}
@@ -414,8 +432,9 @@ export function AttendanceModule({
             {audits.slice(0, 6).map((a) => (
               <div key={a.id} className="flex items-center justify-between gap-3 bg-cream-off px-3 py-2 rounded-lg border border-border-olive">
                 <span>
-                  <strong>{a.record.user.fullName}</strong> ({a.record.date}): {a.previousStatus} →{' '}
-                  <strong>{a.newStatus}</strong>
+                  <strong>{a.record.user.fullName}</strong> ({a.record.date}):{' '}
+                  {ATTENDANCE_STATUS_LABELS[a.previousStatus] ?? a.previousStatus} →{' '}
+                  <strong>{ATTENDANCE_STATUS_LABELS[a.newStatus] ?? a.newStatus}</strong>
                 </span>
                 <span className="text-ink-secondary">
                   by {a.changedBy.fullName} · {formatDateIST(a.createdAt)}

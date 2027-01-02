@@ -30,6 +30,7 @@ import { AttendanceModule } from '@/components/modules/AttendanceModule';
 import { FeeManagementModule } from '@/components/modules/FeeManagementModule';
 import { AccountBookModule } from '@/components/modules/AccountBookModule';
 import {
+  ATTENDANCE_STATUS_LABELS,
   formatDateIST,
   formatINR,
   getNowISTParts,
@@ -172,7 +173,13 @@ export default function StaffDashboardPage() {
           </div>
 
           <div className={`grid grid-cols-1 sm:grid-cols-2 ${isAdminStaff && perms.has('VIEW_STAFF') ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
-            <StatCard label="Attendance Rate" value={`${data.attendance.overall.percentage}%`} subtitle={`${data.attendance.overall.present} present days`} icon={CalendarCheck} tone="success" />
+            <StatCard
+              label="Attendance Rate"
+              value={`${data.attendance.overall.percentage}%`}
+              subtitle={`${data.attendance.overall.present} present · ${data.attendance.overall.halfDay ?? 0} half day · ${data.attendance.overall.late ?? 0} late`}
+              icon={CalendarCheck}
+              tone="success"
+            />
             <StatCard label="Leave Days" value={data.attendance.overall.leave} icon={CalendarCheck} tone="warning" />
             <StatCard
               label="Current Month Salary"
@@ -439,9 +446,11 @@ export default function StaffDashboardPage() {
 
       {activeTab === 'attendance' && (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
-            <StatCard label="Today" value={data.attendance.todayStatus.replace('_', ' ')} icon={CalendarCheck} />
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4">
+            <StatCard label="Today" value={ATTENDANCE_STATUS_LABELS[data.attendance.todayStatus] ?? data.attendance.todayStatus.replace(/_/g, ' ')} icon={CalendarCheck} />
             <StatCard label="Present" value={data.attendance.overall.present} icon={CalendarCheck} tone="success" />
+            <StatCard label="Half Day" value={data.attendance.overall.halfDay ?? 0} icon={CalendarCheck} />
+            <StatCard label="Late" value={data.attendance.overall.late ?? 0} icon={CalendarCheck} tone="warning" />
             <StatCard label="Absent" value={data.attendance.overall.absent} icon={CalendarCheck} tone="error" />
             <StatCard label="Leave" value={data.attendance.overall.leave} icon={CalendarCheck} tone="warning" />
             <StatCard label="Rate" value={`${data.attendance.overall.percentage}%`} icon={CalendarCheck} />

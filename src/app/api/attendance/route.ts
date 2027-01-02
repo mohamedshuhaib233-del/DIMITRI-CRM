@@ -5,6 +5,7 @@ import { AppError, handleApiError, jsonOk } from '@/lib/api-helpers';
 import { attendanceBatchSchema } from '@/lib/validation';
 import { createNotification } from '@/lib/notifications';
 import { logAudit } from '@/lib/audit';
+import { ATTENDANCE_STATUS_LABELS } from '@/lib/constants';
 
 export async function GET(req: NextRequest) {
   try {
@@ -207,6 +208,14 @@ export async function POST(req: NextRequest) {
       throw new AppError('Only Founder, Admins, and Administration Staff can mark Staff attendance.', 403, 'FORBIDDEN');
     }
 
+    // Half Day and Late are supported for Staff & Admin attendance only
+    if (
+      parsed.userRole === 'STUDENT' &&
+      parsed.entries.some((e) => e.status === 'HALF_DAY' || e.status === 'LATE')
+    ) {
+      throw new AppError('Half Day and Late statuses are only available for Staff attendance.', 400, 'INVALID_STATUS');
+    }
+
     // Prevent users from marking their OWN attendance
     const selfEntry = parsed.entries.find((e) => e.userId === user.id);
     if (selfEntry && user.role !== 'FOUNDER') {
@@ -257,13 +266,14 @@ export async function POST(req: NextRequest) {
               },
             });
             corrected++;
+            const statusLabel = ATTENDANCE_STATUS_LABELS[entry.status] ?? entry.status;
             await createNotification(
               {
                 userId: entry.userId,
                 branchId: parsed.branchId,
                 type: 'ATTENDANCE_UPDATE',
                 title: 'Attendance Updated',
-                message: `Your attendance for ${parsed.date} was updated to ${entry.status}.`,
+                message: `Your attendance for ${parsed.date} was updated to ${statusLabel}.`,
                 link: notifLink,
               },
               tx
@@ -283,13 +293,14 @@ export async function POST(req: NextRequest) {
             },
           });
           saved++;
+          const statusLabel = ATTENDANCE_STATUS_LABELS[entry.status] ?? entry.status;
           await createNotification(
             {
               userId: entry.userId,
               branchId: parsed.branchId,
               type: 'ATTENDANCE_UPDATE',
               title: 'Attendance Marked',
-              message: `Your attendance for ${parsed.date} is marked as ${entry.status}.`,
+              message: `Your attendance for ${parsed.date} is marked as ${statusLabel}.`,
               link: notifLink,
             },
             tx

@@ -6,7 +6,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import { getTodayIST } from '@/lib/constants';
+import { ATTENDANCE_STATUS_LABELS, getTodayIST } from '@/lib/constants';
 
 interface Branch {
   id: string;
@@ -34,6 +34,8 @@ interface ReportRow {
 interface ReportSummary {
   totalMarked: number;
   present: number;
+  halfDay: number;
+  late: number;
   absent: number;
   leave: number;
   studentCount: number;
@@ -61,12 +63,14 @@ export function DailyAttendanceList({
   const [date, setDate] = useState(dateOverride ?? getTodayIST());
   const [branchId, setBranchId] = useState(canSwitchBranch ? defaultBranchId || 'ALL' : defaultBranchId);
   const [roleFilter, setRoleFilter] = useState<'ALL' | 'STUDENT' | 'STAFF' | 'ADMIN'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PRESENT' | 'ABSENT' | 'LEAVE'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PRESENT' | 'HALF_DAY' | 'LATE' | 'ABSENT' | 'LEAVE'>('ALL');
   const [search, setSearch] = useState('');
   const [rows, setRows] = useState<ReportRow[]>([]);
   const [summary, setSummary] = useState<ReportSummary>({
     totalMarked: 0,
     present: 0,
+    halfDay: 0,
+    late: 0,
     absent: 0,
     leave: 0,
     studentCount: 0,
@@ -141,7 +145,7 @@ export function DailyAttendanceList({
           `"${r.fullName.replace(/"/g, '""')}"`,
           `"${(r.registerNumber ?? '').replace(/"/g, '""')}"`,
           `"${r.subtitle.replace(/"/g, '""')}"`,
-          r.status,
+          ATTENDANCE_STATUS_LABELS[r.status] ?? r.status,
           `"${r.markedByName.replace(/"/g, '""')}"`,
           `"${new Date(r.updatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}"`,
         ].join(',')
@@ -272,6 +276,28 @@ export function DailyAttendanceList({
               }`}
             >
               Present: {summary.present}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('HALF_DAY')}
+              className={`rounded-lg px-3 py-1 font-semibold border transition-colors ${
+                statusFilter === 'HALF_DAY'
+                  ? 'bg-olive text-cream border-olive'
+                  : 'bg-olive-light text-olive border-olive-pale'
+              }`}
+            >
+              Half Day: {summary.halfDay ?? 0}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('LATE')}
+              className={`rounded-lg px-3 py-1 font-semibold border transition-colors ${
+                statusFilter === 'LATE'
+                  ? 'bg-orange-600 text-white border-orange-600'
+                  : 'bg-orange-50 text-orange-700 border-orange-200'
+              }`}
+            >
+              Late: {summary.late ?? 0}
             </button>
             <button
               type="button"

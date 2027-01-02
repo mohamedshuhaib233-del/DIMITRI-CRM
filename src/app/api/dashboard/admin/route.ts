@@ -57,7 +57,11 @@ export async function GET(req: NextRequest) {
     ).length;
 
     const studentPresent = todayStudentAtt.filter((a) => a.status === 'PRESENT').length;
+    const studentHalfDay = todayStudentAtt.filter((a) => a.status === 'HALF_DAY').length;
+    const studentLate = todayStudentAtt.filter((a) => a.status === 'LATE').length;
     const staffPresent = todayStaffAtt.filter((a) => a.status === 'PRESENT').length;
+    const staffHalfDay = todayStaffAtt.filter((a) => a.status === 'HALF_DAY').length;
+    const staffLate = todayStaffAtt.filter((a) => a.status === 'LATE').length;
 
     return jsonOk({
       branch,
@@ -67,12 +71,18 @@ export async function GET(req: NextRequest) {
         activeCourses,
         todayStudentAttendance: {
           present: studentPresent,
+          halfDay: studentHalfDay,
+          late: studentLate,
+          attended: studentPresent + studentHalfDay + studentLate,
           totalMarked: todayStudentAtt.length,
           absent: todayStudentAtt.filter((a) => a.status === 'ABSENT').length,
           leave: todayStudentAtt.filter((a) => a.status === 'LEAVE').length,
         },
         todayStaffAttendance: {
           present: staffPresent,
+          halfDay: staffHalfDay,
+          late: staffLate,
+          attended: staffPresent + staffHalfDay + staffLate,
           totalMarked: todayStaffAtt.length,
           absent: todayStaffAtt.filter((a) => a.status === 'ABSENT').length,
           leave: todayStaffAtt.filter((a) => a.status === 'LEAVE').length,

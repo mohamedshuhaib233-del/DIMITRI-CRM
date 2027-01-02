@@ -116,6 +116,8 @@ export async function GET(req: NextRequest) {
     const summary = {
       totalMarked: allRows.length,
       present: allRows.filter((r) => r.status === 'PRESENT').length,
+      halfDay: allRows.filter((r) => r.status === 'HALF_DAY').length,
+      late: allRows.filter((r) => r.status === 'LATE').length,
       absent: allRows.filter((r) => r.status === 'ABSENT').length,
       leave: allRows.filter((r) => r.status === 'LEAVE').length,
       studentCount: allRows.filter((r) => r.role === 'STUDENT').length,

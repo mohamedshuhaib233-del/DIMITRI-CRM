@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
         totalStaff: staffMap.get(b.id) ?? 0,
         totalAdmins: adminMap.get(b.id) ?? 0,
         activeCourses: courseMap.get(b.id) ?? 0,
-        todayPresent: todayAtt.filter((a) => a.status === 'PRESENT').length,
+        todayPresent: todayAtt.filter((a) => ['PRESENT', 'HALF_DAY', 'LATE'].includes(a.status)).length,
         todayMarked: todayAtt.length,
         feesCollected: feeSum?.paidAmount ?? 0,
         pendingFees: feeSum?.balance ?? 0,
