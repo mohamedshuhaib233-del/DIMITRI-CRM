@@ -376,26 +376,26 @@ export function AttendanceModule({
                       {isSelf ? (
                         <span className="text-xs text-ink-secondary italic">Cannot mark own attendance</span>
                       ) : (
-                      <div className="inline-flex flex-wrap rounded-lg border border-border-olive overflow-hidden">
+                      <div className="flex flex-wrap gap-1.5 sm:inline-flex sm:flex-nowrap sm:gap-0 sm:rounded-lg sm:border sm:border-border-olive sm:overflow-hidden">
                         {availableStatuses.map((st) => {
                           const active = statuses[r.userId] === st;
                           const activeCls =
                             st === 'PRESENT'
-                              ? 'bg-status-success text-white'
+                              ? 'bg-status-success text-white border-status-success'
                               : st === 'HALF_DAY'
-                                ? 'bg-olive text-cream'
+                                ? 'bg-olive text-cream border-olive'
                                 : st === 'LATE'
-                                  ? 'bg-orange-600 text-white'
+                                  ? 'bg-orange-600 text-white border-orange-600'
                                   : st === 'ABSENT'
-                                    ? 'bg-status-error text-white'
-                                    : 'bg-status-warning text-white';
+                                    ? 'bg-status-error text-white border-status-error'
+                                    : 'bg-status-warning text-white border-status-warning';
                           return (
                             <button
                               key={st}
                               type="button"
                               onClick={() => setStatuses((prev) => ({ ...prev, [r.userId]: st }))}
-                              className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
-                                active ? activeCls : 'bg-white text-ink-secondary hover:bg-cream-off'
+                              className={`px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap rounded-lg border sm:rounded-none sm:border-0 sm:border-r sm:last:border-r-0 sm:border-border-olive/50 ${
+                                active ? activeCls : 'bg-white text-ink-secondary border-border-olive hover:bg-cream-off'
                               }`}
                             >
                               {active && <Check className="h-3 w-3" />}

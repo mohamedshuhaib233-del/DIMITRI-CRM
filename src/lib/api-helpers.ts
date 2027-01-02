@@ -46,6 +46,9 @@ export function handleApiError(error: unknown) {
     if (prismaCode === 'P2025') {
       return jsonError('Requested record was not found.', 404, 'NOT_FOUND');
     }
+    if (prismaCode === 'P2024' || prismaCode === 'P2028') {
+      return jsonError('Database is busy or timed out. Please wait a second and try again.', 503, 'DB_TIMEOUT');
+    }
   }
   console.error('[API Error]', error);
   return jsonError('An unexpected server error occurred.', 500, 'INTERNAL_ERROR');

@@ -3,7 +3,6 @@ import { prisma } from '@/lib/prisma';
 import { assertBranchAccess, requirePermission, requireSession } from '@/lib/auth';
 import { AppError, handleApiError, jsonOk } from '@/lib/api-helpers';
 import { attendanceBatchSchema } from '@/lib/validation';
-import { createNotification } from '@/lib/notifications';
 import { logAudit } from '@/lib/audit';
 import { ATTENDANCE_STATUS_LABELS } from '@/lib/constants';
 
@@ -222,104 +221,150 @@ export async function POST(req: NextRequest) {
       throw new AppError('You cannot mark or modify your own attendance.', 403, 'SELF_ATTENDANCE_FORBIDDEN');
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      let saved = 0;
-      let corrected = 0;
+    // Resolve actual User.role and existing records in just 2 batch queries (prevents transaction timeouts on remote DBs)
+    const entryUserIds = parsed.entries.map((e) => e.userId);
+    const userRolesList = await prisma.user.findMany({
+      where: { id: { in: entryUserIds } },
+      select: { id: true, role: true },
+    });
+    const roleById = new Map(userRolesList.map((u) => [u.id, u.role]));
 
-      // Resolve actual User.role per entry so Admins marked inside the Staff roster store userRole='ADMIN'
-      const entryUserIds = parsed.entries.map((e) => e.userId);
-      const userRolesList = await tx.user.findMany({
-        where: { id: { in: entryUserIds } },
-        select: { id: true, role: true },
-      });
-      const roleById = new Map(userRolesList.map((u) => [u.id, u.role]));
+    const existingRecords = await prisma.attendanceRecord.findMany({
+      where: {
+        date: parsed.date,
+        userId: { in: entryUserIds },
+      },
+    });
+    const existingByUser = new Map(existingRecords.map((r) => [r.userId, r]));
 
-      for (const entry of parsed.entries) {
-        const actualRole = roleById.get(entry.userId) ?? parsed.userRole;
-        const notifLink =
-          actualRole === 'STUDENT'
-            ? '/dashboard/student?tab=attendance'
-            : actualRole === 'ADMIN'
-              ? '/dashboard/admin?tab=my-attendance'
-              : '/dashboard/staff?tab=attendance';
-        const existing = await tx.attendanceRecord.findUnique({
-          where: { userId_date: { userId: entry.userId, date: parsed.date } },
+    const toCreate: Array<{
+      userId: string;
+      userRole: string;
+      branchId: string;
+      courseId: string | null;
+      date: string;
+      status: string;
+      notes: string | null;
+      markedById: string;
+    }> = [];
+    const toUpdate: Array<{ id: string; status: string; notes: string | null }> = [];
+    const auditsToCreate: Array<{
+      attendanceRecordId: string;
+      previousStatus: string;
+      newStatus: string;
+      reason: string;
+      changedById: string;
+    }> = [];
+    const notificationsToCreate: Array<{
+      userId: string;
+      branchId: string;
+      type: string;
+      title: string;
+      message: string;
+      link: string;
+    }> = [];
+
+    for (const entry of parsed.entries) {
+      const actualRole = roleById.get(entry.userId) ?? parsed.userRole;
+      const statusLabel = ATTENDANCE_STATUS_LABELS[entry.status] ?? entry.status;
+      const notifLink =
+        actualRole === 'STUDENT'
+          ? '/dashboard/student?tab=attendance'
+          : actualRole === 'ADMIN'
+            ? '/dashboard/admin?tab=my-attendance'
+            : '/dashboard/staff?tab=attendance';
+      const existing = existingByUser.get(entry.userId);
+
+      if (existing) {
+        if (existing.status !== entry.status || (entry.notes ?? null) !== existing.notes) {
+          toUpdate.push({
+            id: existing.id,
+            status: entry.status,
+            notes: entry.notes ?? null,
+          });
+          auditsToCreate.push({
+            attendanceRecordId: existing.id,
+            previousStatus: existing.status,
+            newStatus: entry.status,
+            reason: parsed.reason ?? 'Attendance corrected',
+            changedById: user.id,
+          });
+          notificationsToCreate.push({
+            userId: entry.userId,
+            branchId: parsed.branchId,
+            type: 'ATTENDANCE_UPDATE',
+            title: 'Attendance Updated',
+            message: `Your attendance for ${parsed.date} was updated to ${statusLabel}.`,
+            link: notifLink,
+          });
+        }
+      } else {
+        toCreate.push({
+          userId: entry.userId,
+          userRole: actualRole,
+          branchId: parsed.branchId,
+          courseId: parsed.courseId ?? null,
+          date: parsed.date,
+          status: entry.status,
+          notes: entry.notes ?? null,
+          markedById: user.id,
         });
+        notificationsToCreate.push({
+          userId: entry.userId,
+          branchId: parsed.branchId,
+          type: 'ATTENDANCE_UPDATE',
+          title: 'Attendance Marked',
+          message: `Your attendance for ${parsed.date} is marked as ${statusLabel}.`,
+          link: notifLink,
+        });
+      }
+    }
 
-        if (existing) {
-          if (existing.status !== entry.status || (entry.notes ?? null) !== existing.notes) {
-            await tx.attendanceAuditLog.create({
-              data: {
-                attendanceRecordId: existing.id,
-                previousStatus: existing.status,
-                newStatus: entry.status,
-                reason: parsed.reason ?? 'Attendance corrected',
-                changedById: user.id,
-              },
-            });
-            await tx.attendanceRecord.update({
-              where: { id: existing.id },
-              data: {
-                status: entry.status,
-                notes: entry.notes ?? null,
-                markedById: user.id,
-              },
-            });
-            corrected++;
-            const statusLabel = ATTENDANCE_STATUS_LABELS[entry.status] ?? entry.status;
-            await createNotification(
-              {
-                userId: entry.userId,
-                branchId: parsed.branchId,
-                type: 'ATTENDANCE_UPDATE',
-                title: 'Attendance Updated',
-                message: `Your attendance for ${parsed.date} was updated to ${statusLabel}.`,
-                link: notifLink,
-              },
-              tx
-            );
-          }
-        } else {
-          await tx.attendanceRecord.create({
+    const result = await prisma.$transaction(
+      async (tx) => {
+        if (toCreate.length > 0) {
+          await tx.attendanceRecord.createMany({
+            data: toCreate,
+          });
+        }
+
+        if (auditsToCreate.length > 0) {
+          await tx.attendanceAuditLog.createMany({
+            data: auditsToCreate,
+          });
+        }
+
+        for (const upd of toUpdate) {
+          await tx.attendanceRecord.update({
+            where: { id: upd.id },
             data: {
-              userId: entry.userId,
-              userRole: actualRole,
-              branchId: parsed.branchId,
-              courseId: parsed.courseId ?? null,
-              date: parsed.date,
-              status: entry.status,
-              notes: entry.notes ?? null,
+              status: upd.status,
+              notes: upd.notes,
               markedById: user.id,
             },
           });
-          saved++;
-          const statusLabel = ATTENDANCE_STATUS_LABELS[entry.status] ?? entry.status;
-          await createNotification(
-            {
-              userId: entry.userId,
-              branchId: parsed.branchId,
-              type: 'ATTENDANCE_UPDATE',
-              title: 'Attendance Marked',
-              message: `Your attendance for ${parsed.date} is marked as ${statusLabel}.`,
-              link: notifLink,
-            },
-            tx
-          );
         }
+
+        return { saved: toCreate.length, corrected: toUpdate.length };
+      },
+      { maxWait: 10000, timeout: 25000 }
+    );
+
+    // Send notifications and audit log in single batched inserts after attendance is safely committed
+    if (notificationsToCreate.length > 0) {
+      try {
+        await prisma.notification.createMany({ data: notificationsToCreate });
+      } catch (notifErr) {
+        console.error('[Attendance Notifications]', notifErr);
       }
+    }
 
-      await logAudit(
-        {
-          actorId: user.id,
-          branchId: parsed.branchId,
-          action: 'ATTENDANCE_SAVED',
-          entityType: 'AttendanceRecord',
-          details: { date: parsed.date, userRole: parsed.userRole, saved, corrected },
-        },
-        tx
-      );
-
-      return { saved, corrected };
+    await logAudit({
+      actorId: user.id,
+      branchId: parsed.branchId,
+      action: 'ATTENDANCE_SAVED',
+      entityType: 'AttendanceRecord',
+      details: { date: parsed.date, userRole: parsed.userRole, ...result },
     });
 
     return jsonOk({
