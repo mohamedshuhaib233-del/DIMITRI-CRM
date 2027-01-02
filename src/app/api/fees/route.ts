@@ -66,12 +66,90 @@ export async function GET(req: NextRequest) {
       totalAmount: normalized.reduce((s, r) => s + r.totalAmount, 0),
       totalPaid: normalized.reduce((s, r) => s + r.paidAmount, 0),
       totalBalance: normalized.reduce((s, r) => s + r.balance, 0),
+      overdueAmount: normalized.filter((r) => r.status === 'OVERDUE').reduce((s, r) => s + r.balance, 0),
+      pendingAmount: normalized.filter((r) => r.status === 'PENDING').reduce((s, r) => s + r.balance, 0),
       overdueCount: normalized.filter((r) => r.status === 'OVERDUE').length,
       pendingCount: normalized.filter((r) => r.status === 'PENDING').length,
       paidCount: normalized.filter((r) => r.status === 'PAID').length,
     };
 
-    return jsonOk({ summary, records: normalized });
+    // Build exact per-student summary (Total, Paid/Collected, Due/Overdue, Remaining Balance)
+    const studentMap = new Map<
+      string,
+      {
+        studentId: string;
+        fullName: string;
+        registerNumber: string | null;
+        photoFileId: string | null;
+        branchName: string;
+        courseName: string;
+        totalFee: number;
+        paidFee: number;
+        balanceFee: number;
+        overdueAmount: number;
+        pendingAmount: number;
+        paidCount: number;
+        pendingCount: number;
+        overdueCount: number;
+        nextDueDate: string | null;
+        status: string;
+      }
+    >();
+
+    for (const r of normalized) {
+      const key = r.student.id;
+      const existing = studentMap.get(key) ?? {
+        studentId: r.student.id,
+        fullName: r.student.user.fullName,
+        registerNumber: r.student.user.registerNumber,
+        photoFileId: r.student.user.photoFileId,
+        branchName: r.branch.name,
+        courseName: r.student.course.name,
+        totalFee: 0,
+        paidFee: 0,
+        balanceFee: 0,
+        overdueAmount: 0,
+        pendingAmount: 0,
+        paidCount: 0,
+        pendingCount: 0,
+        overdueCount: 0,
+        nextDueDate: null,
+        status: 'PAID',
+      };
+
+      existing.totalFee += r.totalAmount;
+      existing.paidFee += r.paidAmount;
+      existing.balanceFee += r.balance;
+
+      if (r.status === 'PAID') {
+        existing.paidCount += 1;
+      } else if (r.status === 'OVERDUE') {
+        existing.overdueCount += 1;
+        existing.overdueAmount += r.balance;
+      } else {
+        existing.pendingCount += 1;
+        existing.pendingAmount += r.balance;
+      }
+
+      if (r.balance > 0) {
+        const dueIso = r.dueDate.toISOString();
+        if (!existing.nextDueDate || dueIso < existing.nextDueDate) {
+          existing.nextDueDate = dueIso;
+        }
+      }
+
+      existing.status =
+        existing.overdueCount > 0 ? 'OVERDUE' : existing.balanceFee > 0 ? 'PENDING' : 'PAID';
+
+      studentMap.set(key, existing);
+    }
+
+    const studentSummaries = Array.from(studentMap.values()).sort((a, b) => {
+      if (b.balanceFee !== a.balanceFee) return b.balanceFee - a.balanceFee;
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return jsonOk({ summary, studentSummaries, records: normalized });
   } catch (err) {
     return handleApiError(err);
   }

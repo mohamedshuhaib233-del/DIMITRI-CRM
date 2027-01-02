@@ -268,6 +268,13 @@ export default function AdminDashboardPage() {
               >
                 <Briefcase className="h-3.5 w-3.5" /> Staff Attendance
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('fees')}
+                className="dd-btn-secondary text-xs py-2 px-4"
+              >
+                <CreditCard className="h-3.5 w-3.5" /> Student Fees
+              </button>
             </div>
           </div>
 

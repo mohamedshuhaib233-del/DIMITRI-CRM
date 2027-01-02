@@ -141,7 +141,7 @@ export default function StaffDashboardPage() {
     ...(!isAccountingStaff ? [{ id: 'attendance', label: 'My Attendance', icon: CalendarCheck }] : []),
     { id: 'salary', label: 'My Salary', icon: Banknote },
     ...(perms.has('VIEW_SALARIES') && isAccountingStaff ? [{ id: 'salaries', label: 'Staff Salaries', icon: Banknote }] : []),
-    ...(perms.has('VIEW_FEES') ? [{ id: 'fees', label: 'Fee Collection', icon: CreditCard }] : []),
+    ...(perms.has('VIEW_FEES') ? [{ id: 'fees', label: perms.has('MANAGE_FEES') ? 'Fee Collection' : 'Student Fees', icon: CreditCard }] : []),
     ...(perms.has('VIEW_ACCOUNT_BOOK') ? [{ id: 'account-book', label: 'Account Book', icon: BookOpen }] : []),
     ...(perms.has('VIEW_STUDENTS') ? [{ id: 'students', label: 'Students', icon: GraduationCap }] : []),
     ...(perms.has('VIEW_STAFF') && isAdminStaff ? [{ id: 'staffs', label: 'Staffs', icon: Briefcase }] : []),
@@ -328,6 +328,15 @@ export default function StaffDashboardPage() {
                 >
                   <Briefcase className="h-3.5 w-3.5" /> Staff Attendance
                 </button>
+                {perms.has('VIEW_FEES') && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('fees')}
+                    className="dd-btn-secondary text-xs py-2 px-4"
+                  >
+                    <CreditCard className="h-3.5 w-3.5" /> Student Fees
+                  </button>
+                )}
               </div>
             </div>
           )}
