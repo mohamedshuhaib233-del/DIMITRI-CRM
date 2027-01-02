@@ -75,6 +75,8 @@ export const DEFAULT_STAFF_CATEGORY_PERMISSIONS: Record<string, Permission[]> = 
     'VIEW_STUDENTS',
     'VIEW_FEES',
     'MANAGE_FEES',
+    'VIEW_SALARIES',
+    'MANAGE_SALARIES',
     'VIEW_ACCOUNT_BOOK',
     'MANAGE_ACCOUNT_BOOK',
     'VIEW_REPORTS',
@@ -139,8 +141,9 @@ export async function getUserPermissions(user: PermissionSubject): Promise<Set<P
 
   // Strict hierarchy enforcement:
   // - STUDENTS can ONLY view their own details (no cross-user permissions).
-  // - STAFF can view STUDENTS; only ADMINISTRATION staff can also view STAFF directory & mark STAFF attendance.
-  // - Staff can NEVER view/manage colleague salaries, manage users, approve accounts, or edit permissions.
+  // - STAFF can view STUDENTS; only ADMINISTRATION staff can view STAFF directory & mark STAFF attendance.
+  // - Only ACCOUNTING staff can view/edit/pay branch STAFF salaries (never their own, never Admin salaries).
+  // - Staff can NEVER manage staff accounts, manage users, approve accounts, or edit permissions.
   if (user.role === 'STUDENT') {
     return new Set<Permission>();
   }
@@ -148,9 +151,11 @@ export async function getUserPermissions(user: PermissionSubject): Promise<Set<P
     if (user.staffCategory !== 'ADMINISTRATION') {
       granted.delete('VIEW_STAFF');
     }
+    if (user.staffCategory !== 'ACCOUNTING') {
+      granted.delete('VIEW_SALARIES');
+      granted.delete('MANAGE_SALARIES');
+    }
     granted.delete('MANAGE_STAFF');
-    granted.delete('VIEW_SALARIES');
-    granted.delete('MANAGE_SALARIES');
     granted.delete('MANAGE_USERS');
     granted.delete('APPROVE_ACCOUNTS');
     granted.delete('MANAGE_PERMISSIONS');

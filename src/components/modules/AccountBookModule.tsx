@@ -57,18 +57,20 @@ export function AccountBookModule({
   canSwitchBranch,
   canManage,
   canExport,
+  initialSectionFilter = 'ALL',
 }: {
   branches: Branch[];
   defaultBranchId: string;
   canSwitchBranch: boolean;
   canManage: boolean;
   canExport: boolean;
+  initialSectionFilter?: string;
 }) {
   const now = getNowISTParts();
   const [branchId, setBranchId] = useState(canSwitchBranch ? defaultBranchId || 'ALL' : defaultBranchId);
   const [year, setYear] = useState(now.year);
   const [month, setMonth] = useState<number | 'ALL'>(now.month);
-  const [sectionFilter, setSectionFilter] = useState('ALL');
+  const [sectionFilter, setSectionFilter] = useState(initialSectionFilter);
 
   const [loading, setLoading] = useState(true);
   const [summary, setSummary] = useState({
@@ -313,7 +315,7 @@ export function AccountBookModule({
             <h3 className="text-sm font-bold text-olive mb-3">
               Balance Sheet / Cash Summary ({month === 'ALL' ? `FY ${year}` : `${getMonthLabel(month)} ${year}`})
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2.5 sm:gap-3 text-xs">
               <div className="bg-cream-off p-3 rounded-xl border border-border-olive">
                 <span className="text-ink-secondary block">Opening</span>
                 <strong className="text-ink">{formatINR(summary.openingBalance)}</strong>
@@ -339,10 +341,14 @@ export function AccountBookModule({
                 <strong className="text-status-error">{formatINR(summary.maintenanceExpenses)}</strong>
               </div>
               <div className="bg-cream-off p-3 rounded-xl border border-border-olive">
+                <span className="text-ink-secondary block">Others</span>
+                <strong className="text-status-error">{formatINR(summary.otherExpenses)}</strong>
+              </div>
+              <div className="bg-cream-off p-3 rounded-xl border border-border-olive">
                 <span className="text-ink-secondary block">Net Monthly</span>
                 <strong className="text-olive">{formatINR(summary.netMonthlyBalance)}</strong>
               </div>
-              <div className="bg-olive text-cream p-3 rounded-xl">
+              <div className="bg-olive text-cream p-3 rounded-xl col-span-2 sm:col-span-1">
                 <span className="text-cream/80 block">Closing Balance</span>
                 <strong className="text-sm">{formatINR(summary.closingBalance)}</strong>
               </div>
@@ -356,12 +362,85 @@ export function AccountBookModule({
             <ExpenseBreakdownChart data={expenseBreakdown} />
           </div>
 
+          {/* Account Book Section Tabs (Quick Filter) */}
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { key: 'ALL', label: 'All Entries' },
+              { key: 'FEE_INCOME', label: 'Student Fees' },
+              { key: 'STAFF_SALARY', label: 'Staff Salaries' },
+              { key: 'GENERAL_EXPENSE', label: 'General Expenses' },
+              { key: 'MAINTENANCE_EXPENSE', label: 'Maintenance' },
+              { key: 'OTHER_INCOME', label: 'Other Income' },
+              { key: 'OTHER_EXPENSE', label: 'Others / Expenses' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setSectionFilter(tab.key)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                  sectionFilter === tab.key
+                    ? 'bg-olive text-cream border-olive'
+                    : 'bg-white text-ink-secondary border-border-olive hover:bg-cream-off hover:text-olive'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           {/* Ledger Table */}
           <div className="dd-card overflow-hidden">
-            <div className="px-5 py-3.5 bg-cream-off border-b border-border-olive flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 bg-cream-off border-b border-border-olive flex items-center justify-between">
               <h3 className="text-sm font-bold text-olive">Account Book Transactions ({transactions.length})</h3>
             </div>
-            <div className="overflow-x-auto">
+
+            {/* Mobile Single-Frame Card View */}
+            <div className="md:hidden divide-y divide-border-olive/60">
+              {transactions.map((t) => (
+                <div key={t.id} className="p-3.5 space-y-2 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink">{t.title}</p>
+                      <p className="text-[11px] text-ink-secondary">
+                        {formatDateIST(t.transactionDate)} · {ACCOUNT_SECTION_LABELS[t.section] ?? t.section}
+                      </p>
+                    </div>
+                    <strong
+                      className={`text-sm whitespace-nowrap shrink-0 ${
+                        t.direction === 'INCOME' ? 'text-status-success' : 'text-status-error'
+                      }`}
+                    >
+                      {t.direction === 'INCOME' ? '+' : '-'}{formatINR(t.amount)}
+                    </strong>
+                  </div>
+                  {t.description && <p className="text-xs text-ink-secondary">{t.description}</p>}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-secondary">
+                    <div className="flex items-center gap-1.5">
+                      <StatusBadge status={t.direction} />
+                      <span>{t.paymentMethod}</span>
+                      <span>· {t.branch.name}</span>
+                    </div>
+                    {t.receiptFile && (
+                      <a
+                        href={`/api/files/${t.receiptFile.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-olive hover:underline"
+                      >
+                        View Receipt
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+              {transactions.length === 0 && (
+                <p className="py-8 text-center text-xs text-ink-secondary">
+                  No transactions recorded for the selected filters.
+                </p>
+              )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary bg-cream-off/50">

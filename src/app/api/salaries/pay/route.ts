@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { assertBranchAccess, requirePermission, requireRole, requireSession } from '@/lib/auth';
+import { assertBranchAccess, requirePermission, requireSession } from '@/lib/auth';
 import { AppError, handleApiError, jsonOk } from '@/lib/api-helpers';
 import { salaryPaySchema } from '@/lib/validation';
 import { recordSalaryPaymentTx } from '@/lib/finance';
@@ -9,7 +9,10 @@ import { logAudit } from '@/lib/audit';
 export async function POST(req: NextRequest) {
   try {
     const user = await requireSession();
-    requireRole(user, ['FOUNDER', 'ADMIN']);
+    const isAccountingStaff = user.role === 'STAFF' && user.staffCategory === 'ACCOUNTING';
+    if (user.role !== 'FOUNDER' && user.role !== 'ADMIN' && !isAccountingStaff) {
+      throw new AppError('Only Founder, Admins, and Accounting Staff can pay salaries.', 403, 'FORBIDDEN');
+    }
     requirePermission(user, 'MANAGE_SALARIES');
 
     const parsed = salaryPaySchema.parse(await req.json());

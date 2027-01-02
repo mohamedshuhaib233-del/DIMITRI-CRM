@@ -28,6 +28,7 @@ import { StudentsModule } from '@/components/modules/StudentsModule';
 import { StaffsModule } from '@/components/modules/StaffsModule';
 import { AttendanceModule } from '@/components/modules/AttendanceModule';
 import { FeeManagementModule } from '@/components/modules/FeeManagementModule';
+import { SalaryManagementModule } from '@/components/modules/SalaryManagementModule';
 import { AccountBookModule } from '@/components/modules/AccountBookModule';
 import {
   ATTENDANCE_STATUS_LABELS,
@@ -48,7 +49,15 @@ export default function StaffDashboardPage() {
   const [branchStaff, setBranchStaff] = useState<any[]>([]);
   const [attEntryRole, setAttEntryRole] = useState<'STUDENT' | 'STAFF'>('STUDENT');
   const [attEntryKey, setAttEntryKey] = useState(0);
+  const [accountBookSection, setAccountBookSection] = useState('ALL');
+  const [accountBookKey, setAccountBookKey] = useState(0);
   const [activeTab, setActiveTab] = useState('dashboard');
+
+  const openAccountBookSection = (sec: string) => {
+    setAccountBookSection(sec);
+    setAccountBookKey((k) => k + 1);
+    setActiveTab('account-book');
+  };
   const [salaryYear, setSalaryYear] = useState(now.year);
   const [attYear, setAttYear] = useState(now.year);
   const [attMonth, setAttMonth] = useState(now.month);
@@ -125,18 +134,20 @@ export default function StaffDashboardPage() {
 
   const perms = new Set(user.permissions);
   const isAdminStaff = data.profile.category === 'ADMINISTRATION';
+  const isAccountingStaff = data.profile.category === 'ACCOUNTING';
   const navItems: NavItem[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'profile', label: 'My Profile', icon: UserIcon },
-    { id: 'attendance', label: 'My Attendance', icon: CalendarCheck },
+    ...(!isAccountingStaff ? [{ id: 'attendance', label: 'My Attendance', icon: CalendarCheck }] : []),
     { id: 'salary', label: 'My Salary', icon: Banknote },
-    ...(perms.has('VIEW_STUDENTS') ? [{ id: 'students', label: 'Students', icon: GraduationCap }] : []),
-    ...(perms.has('VIEW_STAFF') && isAdminStaff ? [{ id: 'staffs', label: 'Staffs', icon: Briefcase }] : []),
-    ...(perms.has('MANAGE_ATTENDANCE')
-      ? [{ id: 'att-entry', label: isAdminStaff ? 'Attendance Management' : 'Student Attendance', icon: CalendarCheck }]
-      : []),
+    ...(perms.has('VIEW_SALARIES') && isAccountingStaff ? [{ id: 'salaries', label: 'Staff Salaries', icon: Banknote }] : []),
     ...(perms.has('VIEW_FEES') ? [{ id: 'fees', label: 'Fee Collection', icon: CreditCard }] : []),
     ...(perms.has('VIEW_ACCOUNT_BOOK') ? [{ id: 'account-book', label: 'Account Book', icon: BookOpen }] : []),
+    ...(perms.has('VIEW_STUDENTS') ? [{ id: 'students', label: 'Students', icon: GraduationCap }] : []),
+    ...(perms.has('VIEW_STAFF') && isAdminStaff ? [{ id: 'staffs', label: 'Staffs', icon: Briefcase }] : []),
+    ...(perms.has('MANAGE_ATTENDANCE') && !isAccountingStaff
+      ? [{ id: 'att-entry', label: isAdminStaff ? 'Attendance Management' : 'Student Attendance', icon: CalendarCheck }]
+      : []),
     ...(perms.has('VIEW_REPORTS') && !perms.has('VIEW_ACCOUNT_BOOK') ? [{ id: 'reports', label: 'Reports', icon: FileText }] : []),
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -179,10 +190,12 @@ export default function StaffDashboardPage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <div className="bg-cream-off border border-border-olive rounded-xl px-5 py-3 text-center">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary block mb-1">Today&apos;s Attendance</span>
-                <StatusBadge status={data.attendance.todayStatus} showIcon />
-              </div>
+              {!isAccountingStaff && (
+                <div className="bg-cream-off border border-border-olive rounded-xl px-5 py-3 text-center">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-ink-secondary block mb-1">Today&apos;s Attendance</span>
+                  <StatusBadge status={data.attendance.todayStatus} showIcon />
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab('profile')}
@@ -193,38 +206,101 @@ export default function StaffDashboardPage() {
             </div>
           </div>
 
-          <div className={`grid grid-cols-1 sm:grid-cols-2 ${isAdminStaff && perms.has('VIEW_STAFF') ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
-            <StatCard
-              label="Attendance Rate"
-              value={`${data.attendance.overall.percentage}%`}
-              subtitle={`${data.attendance.overall.present} present · ${data.attendance.overall.halfDay ?? 0} half day · ${data.attendance.overall.late ?? 0} late`}
-              icon={CalendarCheck}
-              tone="success"
-            />
-            <StatCard label="Leave Days" value={data.attendance.overall.leave} icon={CalendarCheck} tone="warning" />
-            <StatCard
-              label="Current Month Salary"
-              value={data.salary.months.find((m: any) => m.month === now.month)?.status ?? 'PENDING'}
-              icon={Banknote}
-              onClick={() => setActiveTab('salary')}
-            />
-            <StatCard
-              label="Branch Students"
-              value={branchStudents.length}
-              subtitle={`${data.profile.branch?.name ?? ''} Branch`}
-              icon={GraduationCap}
-              onClick={() => setActiveTab('students')}
-            />
-            {isAdminStaff && perms.has('VIEW_STAFF') && (
+          {isAccountingStaff ? (
+            <>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <StatCard
+                  label="Staff Salaries"
+                  value="Manage"
+                  subtitle="View, edit & pay salaries"
+                  icon={Banknote}
+                  tone="olive"
+                  onClick={() => setActiveTab('salaries')}
+                />
+                <StatCard
+                  label="Account Book"
+                  value="Open Ledger"
+                  subtitle={`${data.profile.branch?.name ?? ''} Branch`}
+                  icon={BookOpen}
+                  tone="success"
+                  onClick={() => openAccountBookSection('ALL')}
+                />
+                <StatCard
+                  label="Fee Collection"
+                  value="Fees"
+                  subtitle="Student payments & receipts"
+                  icon={CreditCard}
+                  onClick={() => setActiveTab('fees')}
+                />
+                <StatCard
+                  label="Branch Students"
+                  value={branchStudents.length}
+                  subtitle={`${data.profile.branch?.name ?? ''} Branch`}
+                  icon={GraduationCap}
+                  onClick={() => setActiveTab('students')}
+                />
+              </div>
+
+              <div className="dd-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-cream-off">
+                <div>
+                  <h3 className="text-sm font-bold text-olive flex items-center gap-2">
+                    <BookOpen className="h-4 w-4" />
+                    Account Book &amp; Salaries — {data.profile.branch?.name} Branch
+                  </h3>
+                  <p className="text-xs text-ink-secondary mt-0.5">
+                    Manage staff salaries, student fee collections, general &amp; maintenance expenses, and other transactions
+                  </p>
+                </div>
+                <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 shrink-0">
+                  <button type="button" onClick={() => setActiveTab('salaries')} className="dd-btn-primary text-xs py-2 px-3.5">
+                    <Banknote className="h-3.5 w-3.5" /> Staff Salaries
+                  </button>
+                  <button type="button" onClick={() => openAccountBookSection('ALL')} className="dd-btn-secondary text-xs py-2 px-3.5">
+                    <BookOpen className="h-3.5 w-3.5" /> Account Book
+                  </button>
+                  <button type="button" onClick={() => openAccountBookSection('OTHER_EXPENSE')} className="dd-btn-secondary text-xs py-2 px-3.5">
+                    <FileText className="h-3.5 w-3.5" /> Others
+                  </button>
+                  <button type="button" onClick={() => setActiveTab('fees')} className="dd-btn-secondary text-xs py-2 px-3.5">
+                    <CreditCard className="h-3.5 w-3.5" /> Fee Collection
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className={`grid grid-cols-1 sm:grid-cols-2 ${isAdminStaff && perms.has('VIEW_STAFF') ? 'lg:grid-cols-5' : 'lg:grid-cols-4'} gap-4`}>
               <StatCard
-                label="Branch Staff"
-                value={branchStaff.length}
-                subtitle={`${data.profile.branch?.name ?? ''} Branch`}
-                icon={Briefcase}
-                onClick={() => setActiveTab('staffs')}
+                label="Attendance Rate"
+                value={`${data.attendance.overall.percentage}%`}
+                subtitle={`${data.attendance.overall.present} present · ${data.attendance.overall.halfDay ?? 0} half day · ${data.attendance.overall.late ?? 0} late`}
+                icon={CalendarCheck}
+                tone="success"
               />
-            )}
-          </div>
+              <StatCard label="Leave Days" value={data.attendance.overall.leave} icon={CalendarCheck} tone="warning" />
+              <StatCard
+                label="Current Month Salary"
+                value={data.salary.months.find((m: any) => m.month === now.month)?.status ?? 'PENDING'}
+                icon={Banknote}
+                onClick={() => setActiveTab('salary')}
+              />
+              <StatCard
+                label="Branch Students"
+                value={branchStudents.length}
+                subtitle={`${data.profile.branch?.name ?? ''} Branch`}
+                icon={GraduationCap}
+                onClick={() => setActiveTab('students')}
+              />
+              {isAdminStaff && perms.has('VIEW_STAFF') && (
+                <StatCard
+                  label="Branch Staff"
+                  value={branchStaff.length}
+                  subtitle={`${data.profile.branch?.name ?? ''} Branch`}
+                  icon={Briefcase}
+                  onClick={() => setActiveTab('staffs')}
+                />
+              )}
+            </div>
+          )}
 
           {isAdminStaff && perms.has('MANAGE_ATTENDANCE') && (
             <div className="dd-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-cream-off">
@@ -264,7 +340,9 @@ export default function StaffDashboardPage() {
                   <GraduationCap className="h-4 w-4" />
                   Students List — {data.profile.branch?.name} Branch ({branchStudents.length})
                 </h2>
-                <p className="text-xs text-ink-secondary">View student course, attendance, and fee status</p>
+                <p className="text-xs text-ink-secondary">
+                  {isAccountingStaff ? 'View student course and fee status' : 'View student course, attendance, and fee status'}
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {isAdminStaff && perms.has('MANAGE_ATTENDANCE') && (
@@ -297,7 +375,7 @@ export default function StaffDashboardPage() {
                         <p className="text-[11px] font-mono text-ink-secondary truncate">{s.registerNumber}</p>
                       </div>
                     </div>
-                    <StatusBadge status={s.todayAttendance} />
+                    {!isAccountingStaff && <StatusBadge status={s.todayAttendance} />}
                   </div>
                   <p className="text-xs text-ink-secondary">{s.course?.name}</p>
                   <div className="flex items-center justify-between gap-2 text-xs">
@@ -327,7 +405,7 @@ export default function StaffDashboardPage() {
                     <th className="py-3 px-4">Student</th>
                     <th className="py-3 px-3">Register No</th>
                     <th className="py-3 px-3">Course</th>
-                    <th className="py-3 px-3">Attendance</th>
+                    {!isAccountingStaff && <th className="py-3 px-3">Attendance</th>}
                     <th className="py-3 px-3">Fee Status</th>
                     <th className="py-3 px-4 text-right">Details</th>
                   </tr>
@@ -343,12 +421,14 @@ export default function StaffDashboardPage() {
                       </td>
                       <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{s.registerNumber}</td>
                       <td className="py-3 px-3 text-xs">{s.course?.name}</td>
-                      <td className="py-3 px-3">
-                        <div className="flex items-center gap-1.5">
-                          <StatusBadge status={s.todayAttendance} />
-                          <span className="text-[11px] text-ink-secondary">({s.attendancePercentage}%)</span>
-                        </div>
-                      </td>
+                      {!isAccountingStaff && (
+                        <td className="py-3 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <StatusBadge status={s.todayAttendance} />
+                            <span className="text-[11px] text-ink-secondary">({s.attendancePercentage}%)</span>
+                          </div>
+                        </td>
+                      )}
                       <td className="py-3 px-3">
                         <div className="flex items-center gap-1.5">
                           <StatusBadge status={s.feeStatus} />
@@ -521,20 +601,22 @@ export default function StaffDashboardPage() {
             </div>
           )}
 
-          <AttendanceCalendar
-            year={attYear}
-            month={attMonth}
-            records={data.attendance.records}
-            onMonthChange={(y, m) => {
-              setAttYear(y);
-              setAttMonth(m);
-              loadAll(salaryYear, y, m);
-            }}
-          />
+          {!isAccountingStaff && (
+            <AttendanceCalendar
+              year={attYear}
+              month={attMonth}
+              records={data.attendance.records}
+              onMonthChange={(y, m) => {
+                setAttYear(y);
+                setAttMonth(m);
+                loadAll(salaryYear, y, m);
+              }}
+            />
+          )}
         </div>
       )}
 
-      {activeTab === 'attendance' && (
+      {activeTab === 'attendance' && !isAccountingStaff && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-4">
             <StatCard label="Today" value={ATTENDANCE_STATUS_LABELS[data.attendance.todayStatus] ?? data.attendance.todayStatus.replace(/_/g, ' ')} icon={CalendarCheck} />
@@ -785,13 +867,22 @@ export default function StaffDashboardPage() {
       {activeTab === 'fees' && perms.has('VIEW_FEES') && (
         <FeeManagementModule branchIdFilter={user.branchId ?? undefined} canManage={perms.has('MANAGE_FEES')} />
       )}
+      {activeTab === 'salaries' && isAccountingStaff && perms.has('VIEW_SALARIES') && (
+        <SalaryManagementModule
+          branchIdFilter={user.branchId ?? undefined}
+          canManage={perms.has('MANAGE_SALARIES')}
+          currentUserId={user.id}
+        />
+      )}
       {(activeTab === 'account-book' || activeTab === 'reports') && perms.has('VIEW_ACCOUNT_BOOK') && (
         <AccountBookModule
+          key={`staff-ab-${accountBookKey}`}
           branches={branches}
           defaultBranchId={user.branchId ?? ''}
           canSwitchBranch={perms.has('VIEW_ALL_BRANCHES')}
           canManage={perms.has('MANAGE_ACCOUNT_BOOK')}
           canExport={perms.has('EXPORT_REPORTS')}
+          initialSectionFilter={accountBookSection}
         />
       )}
 
