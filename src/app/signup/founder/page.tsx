@@ -6,6 +6,7 @@ import { Crown, Eye, EyeOff, KeyRound, Phone, ShieldCheck } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { BackButton } from '@/components/ui/BackButton';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { saveRememberedAccount } from '@/lib/saved-account';
 
 function FounderSignupContent() {
   const router = useRouter();
@@ -71,6 +72,7 @@ function FounderSignupContent() {
       if (!res.ok || !json.ok) {
         throw new Error(json.error || 'Verification failed.');
       }
+      if (json.data.user) saveRememberedAccount(json.data.user);
       router.push(json.data.redirectTo || '/dashboard/founder');
       router.refresh();
     } catch (err) {

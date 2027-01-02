@@ -19,6 +19,7 @@ import {
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Avatar } from '@/components/ui/Avatar';
 import { ROLE_LABELS, STAFF_CATEGORY_LABELS, type StaffCategory, type UserRole } from '@/lib/constants';
+import { saveRememberedAccount } from '@/lib/saved-account';
 
 export interface NavItem {
   id: string;
@@ -160,6 +161,10 @@ export function AppShell({
       // ignore background poll error
     }
   };
+
+  useEffect(() => {
+    saveRememberedAccount(user);
+  }, [user]);
 
   useEffect(() => {
     fetchNotifs();

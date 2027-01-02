@@ -1,16 +1,26 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 interface BrandSplashProps {
   children: React.ReactNode;
   durationMs?: number;
+  autoRedirectTo?: string | null;
 }
 
-export function BrandSplash({ children, durationMs = 2000 }: BrandSplashProps) {
+export function BrandSplash({ children, durationMs = 2000, autoRedirectTo = null }: BrandSplashProps) {
+  const router = useRouter();
   const [phase, setPhase] = useState<'visible' | 'fading' | 'done'>('visible');
 
   useEffect(() => {
+    if (autoRedirectTo) {
+      const redirectTimer = window.setTimeout(() => {
+        router.replace(autoRedirectTo);
+      }, durationMs);
+      return () => window.clearTimeout(redirectTimer);
+    }
+
     const fadeTimer = window.setTimeout(() => {
       setPhase('fading');
     }, durationMs);
@@ -22,9 +32,13 @@ export function BrandSplash({ children, durationMs = 2000 }: BrandSplashProps) {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(doneTimer);
     };
-  }, [durationMs]);
+  }, [durationMs, autoRedirectTo, router]);
 
   const dismissNow = () => {
+    if (autoRedirectTo) {
+      router.replace(autoRedirectTo);
+      return;
+    }
     if (phase === 'visible') {
       setPhase('fading');
       window.setTimeout(() => setPhase('done'), 400);

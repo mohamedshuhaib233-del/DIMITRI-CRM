@@ -48,7 +48,7 @@ export async function createSession(params: {
   const rawToken = crypto.randomBytes(32).toString('base64url');
   const tokenHash = hashToken(rawToken);
   const ttlMs = params.rememberMe
-    ? 30 * 24 * 60 * 60 * 1000 // 30 days
+    ? 90 * 24 * 60 * 60 * 1000 // 90 days persistent PWA login
     : 24 * 60 * 60 * 1000; // 24 hours
   const expiresAt = new Date(Date.now() + ttlMs);
 
@@ -70,6 +70,7 @@ export async function createSession(params: {
     secure: process.env.NODE_ENV === 'production',
     path: '/',
     expires: expiresAt,
+    maxAge: Math.floor(ttlMs / 1000),
   });
 
   return { expiresAt };

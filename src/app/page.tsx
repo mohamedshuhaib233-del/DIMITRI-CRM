@@ -1,21 +1,36 @@
 import Link from 'next/link';
 import { Building2, ArrowRight, MapPin } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
+import { getSessionUser } from '@/lib/auth';
+import { getDashboardPath } from '@/lib/constants';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { BrandSplash } from '@/components/ui/BrandSplash';
 
 export const dynamic = 'force-dynamic';
 
-export default async function LandingPage() {
+export default async function LandingPage({
+  searchParams,
+}: {
+  searchParams?: { branches?: string };
+}) {
   let branches: Array<{ id: string; name: string; slug: string; address: string | null }> = [];
   let dbError: string | null = null;
+  let autoRedirectTo: string | null = null;
   try {
-    branches = await prisma.branch.findMany({
-      where: { status: 'ACTIVE' },
-      select: { id: true, name: true, slug: true, address: true },
-    });
-    const order = ['NILAMBUR', 'CALICUT', 'EDAKKARA'];
-    branches.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    if (searchParams?.branches !== '1') {
+      const sessionUser = await getSessionUser();
+      if (sessionUser) {
+        autoRedirectTo = getDashboardPath(sessionUser.role);
+      }
+    }
+    if (!autoRedirectTo) {
+      branches = await prisma.branch.findMany({
+        where: { status: 'ACTIVE' },
+        select: { id: true, name: true, slug: true, address: true },
+      });
+      const order = ['NILAMBUR', 'CALICUT', 'EDAKKARA'];
+      branches.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
+    }
   } catch (err) {
     console.error('[LandingPage DB Error]', err);
     dbError =
@@ -23,7 +38,7 @@ export default async function LandingPage() {
   }
 
   return (
-    <BrandSplash durationMs={2000}>
+    <BrandSplash durationMs={autoRedirectTo ? 1200 : 2000} autoRedirectTo={autoRedirectTo}>
     <div className="min-h-screen flex flex-col bg-cream">
       {/* Header */}
       <header className="w-full border-b border-border-olive bg-cream-off/90 backdrop-blur">

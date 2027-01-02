@@ -17,9 +17,16 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { BackButton } from '@/components/ui/BackButton';
+import { Avatar } from '@/components/ui/Avatar';
 import { Modal } from '@/components/ui/Modal';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
-import type { UserRole } from '@/lib/constants';
+import { ROLE_LABELS, type UserRole } from '@/lib/constants';
+import {
+  clearRememberedAccount,
+  loadRememberedAccount,
+  saveRememberedAccount,
+  type SavedAccount,
+} from '@/lib/saved-account';
 
 interface Branch {
   id: string;
@@ -33,7 +40,9 @@ function LoginFormContent() {
   const initialBranchId = searchParams.get('branchId') ?? '';
 
   const [branches, setBranches] = useState<Branch[]>([]);
-  const [loginMode, setLoginMode] = useState<'OTP' | 'PASSWORD'>('OTP');
+  const [savedAccount, setSavedAccount] = useState<SavedAccount | null>(null);
+  const [quickPassword, setQuickPassword] = useState('');
+  const [loginMode, setLoginMode] = useState<'QUICK' | 'OTP' | 'PASSWORD'>('OTP');
   const [role, setRole] = useState<UserRole>('STUDENT');
   const [branchId, setBranchId] = useState(initialBranchId);
 
@@ -72,6 +81,14 @@ function LoginFormContent() {
   const [recDevOtp, setRecDevOtp] = useState<string | null>(null);
   const [recMsg, setRecMsg] = useState<string | null>(null);
   const [recErr, setRecErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    const remembered = loadRememberedAccount();
+    if (remembered) {
+      setSavedAccount(remembered);
+      setLoginMode('QUICK');
+    }
+  }, []);
 
   useEffect(() => {
     fetch('/api/branches')
@@ -129,6 +146,7 @@ function LoginFormContent() {
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'OTP verification failed.');
+      if (json.data.user) saveRememberedAccount(json.data.user);
       router.push(json.data.redirectTo);
       router.refresh();
     } catch (err) {
@@ -136,6 +154,54 @@ function LoginFormContent() {
     } finally {
       setOtpLoading(false);
     }
+  };
+
+  const handleQuickUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!savedAccount) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const payload =
+        savedAccount.role === 'FOUNDER'
+          ? {
+              role: 'FOUNDER',
+              phone: savedAccount.phone ?? '',
+              password: quickPassword,
+              rememberMe: true,
+            }
+          : {
+              role: savedAccount.role,
+              branchId: savedAccount.branchId ?? '',
+              fullName: savedAccount.fullName,
+              registerNumber: savedAccount.registerNumber ?? '',
+              password: quickPassword,
+              rememberMe: true,
+            };
+
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || 'Incorrect password.');
+      if (json.data.user) saveRememberedAccount(json.data.user);
+      router.push(json.data.redirectTo);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Incorrect password.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSwitchAccount = () => {
+    clearRememberedAccount();
+    setSavedAccount(null);
+    setQuickPassword('');
+    setError(null);
+    setLoginMode('OTP');
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -156,6 +222,7 @@ function LoginFormContent() {
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Login failed.');
 
+      if (json.data.user) saveRememberedAccount(json.data.user);
       router.push(json.data.redirectTo);
       router.refresh();
     } catch (err) {
@@ -183,6 +250,7 @@ function LoginFormContent() {
       const verJson = await verRes.json();
       if (!verRes.ok || !verJson.ok) throw new Error(verJson.error || 'Biometric login failed.');
 
+      if (verJson.data.user) saveRememberedAccount(verJson.data.user);
       router.push(verJson.data.redirectTo);
       router.refresh();
     } catch (err) {
@@ -245,13 +313,99 @@ function LoginFormContent() {
   return (
     <div className="max-w-xl w-full dd-card p-6 sm:p-8">
       <div className="text-center mb-6">
-        <h1 className="font-serif text-3xl font-bold text-olive">Portal Login</h1>
+        <h1 className="font-serif text-3xl font-bold text-olive">
+          {loginMode === 'QUICK' && savedAccount ? 'Welcome Back' : 'Portal Login'}
+        </h1>
         <p className="text-xs text-ink-secondary mt-1">
-          Sign in to DIMITRI DESIGN using your mobile number &amp; OTP or password
+          {loginMode === 'QUICK' && savedAccount
+            ? 'Enter your signup password to open your dashboard'
+            : 'Sign in to DIMITRI DESIGN using your mobile number & OTP or password'}
         </p>
       </div>
 
       {/* Login Mode Toggle */}
+      {loginMode === 'QUICK' && savedAccount ? (
+        <form onSubmit={handleQuickUnlock} className="space-y-4">
+          <div className="flex items-center gap-3.5 rounded-2xl bg-cream-off border border-border-olive p-4">
+            <Avatar name={savedAccount.fullName} photoFileId={savedAccount.photoFileId} size="lg" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-base text-olive truncate">{savedAccount.fullName}</p>
+              <p className="text-xs text-ink-secondary mt-0.5">
+                {ROLE_LABELS[savedAccount.role]}
+                {savedAccount.branchName ? ` · ${savedAccount.branchName} Branch` : ' · All Branches'}
+              </p>
+              <p className="text-[11px] font-mono text-ink-secondary mt-0.5">
+                {savedAccount.phone ? `+91 ${savedAccount.phone}` : savedAccount.registerNumber}
+              </p>
+            </div>
+          </div>
+
+          <div>
+            <label className="dd-label">Password *</label>
+            <div className="relative">
+              <input
+                type={showPwd ? 'text' : 'password'}
+                value={quickPassword}
+                onChange={(e) => setQuickPassword(e.target.value)}
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                autoFocus
+                required
+                className="dd-input pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((s) => !s)}
+                className="absolute right-3 top-2.5 text-ink-secondary hover:text-olive"
+                aria-label={showPwd ? 'Hide password' : 'Show password'}
+              >
+                {showPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {error && (
+            <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-xs font-semibold text-status-error">
+              {error}
+            </div>
+          )}
+
+          <button type="submit" disabled={loading} className="dd-btn-primary w-full py-3">
+            {loading ? 'Unlocking...' : 'Enter Dashboard'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePasskeyLogin}
+            disabled={bioLoading}
+            className="dd-btn-secondary w-full py-2.5"
+          >
+            <Fingerprint className="h-4 w-4" />
+            {bioLoading ? 'Waiting for Face ID / Passkey...' : 'Login with Face ID / Passkey'}
+          </button>
+
+          <div className="flex items-center justify-between text-xs pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginMode('OTP');
+                setError(null);
+              }}
+              className="font-semibold text-olive hover:underline"
+            >
+              Use Phone + OTP
+            </button>
+            <button
+              type="button"
+              onClick={handleSwitchAccount}
+              className="text-ink-secondary hover:text-olive font-medium"
+            >
+              Switch Account
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
       <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-cream-off border border-border-olive mb-6">
         <button
           type="button"
@@ -606,6 +760,8 @@ function LoginFormContent() {
           {bioLoading ? 'Waiting for Face ID / Passkey...' : 'Login with Face ID / Passkey'}
         </button>
       </form>
+        </>
+      )}
         </>
       )}
 
