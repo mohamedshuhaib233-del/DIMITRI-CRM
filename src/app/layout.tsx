@@ -26,15 +26,15 @@ export const metadata: Metadata = {
   applicationName: 'DIMITRI DESIGN SCHOOL',
   description:
     'Multi-branch Education Institution CRM & Management System for Nilambur, Calicut, and Edakkara branches.',
-  manifest: '/manifest.webmanifest',
+  manifest: '/manifest.webmanifest?v=2',
   icons: {
     icon: [
-      { url: '/favicon.png', sizes: '64x64', type: 'image/png' },
-      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/favicon.png?v=2', sizes: '64x64', type: 'image/png' },
+      { url: '/icons/icon-192.png?v=2', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png?v=2', sizes: '512x512', type: 'image/png' },
     ],
-    shortcut: ['/favicon.png'],
-    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    shortcut: ['/favicon.png?v=2'],
+    apple: [{ url: '/apple-touch-icon.png?v=2', sizes: '180x180', type: 'image/png' }],
   },
   appleWebApp: {
     capable: true,
