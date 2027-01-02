@@ -279,7 +279,45 @@ export function StudentsModule({
             </select>
           </div>
 
-          <div className="overflow-x-auto">
+          {/* Mobile Single-Frame Card View */}
+          <div className="md:hidden space-y-2.5">
+            {filteredStudents.map((s) => (
+              <div key={s.id} className="rounded-xl border border-border-olive bg-cream-off/40 p-3 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar name={s.fullName} photoFileId={s.photoFileId} size="sm" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink truncate">{s.fullName}</p>
+                      <p className="text-[11px] font-mono text-ink-secondary truncate">{s.registerNumber}</p>
+                    </div>
+                  </div>
+                  <StatusBadge status={s.todayAttendance} />
+                </div>
+                <p className="text-xs text-ink-secondary">
+                  {s.course.name} · <strong className="text-ink">{s.branch.name}</strong>
+                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-ink-secondary">Attendance: <strong className="text-olive">{s.attendancePercentage}%</strong></span>
+                  <div className="flex items-center gap-1.5">
+                    <StatusBadge status={s.feeStatus} />
+                    {s.balanceFee > 0 && <span className="text-[11px] text-ink-secondary">Bal {formatINR(s.balanceFee)}</span>}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openProfile(s.id)}
+                  className="dd-btn-secondary w-full py-2 text-xs"
+                >
+                  <Eye className="h-3.5 w-3.5" /> View Profile
+                </button>
+              </div>
+            ))}
+            {filteredStudents.length === 0 && (
+              <p className="py-6 text-center text-xs text-ink-secondary">No matching students found.</p>
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary bg-cream-off">

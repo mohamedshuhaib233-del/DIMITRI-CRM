@@ -275,7 +275,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen flex bg-cream-off text-ink">
+    <div className="min-h-screen flex bg-cream-off text-ink overflow-x-hidden">
       {/* Desktop Sidebar */}
       <aside
         className={`hidden lg:block shrink-0 transition-all duration-200 ${
@@ -296,33 +296,33 @@ export function AppShell({
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Navigation */}
-        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-border-olive px-4 sm:px-6 py-3 flex items-center justify-between gap-4 no-print">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-border-olive px-3 sm:px-6 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-4 no-print">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden rounded-lg p-2 text-olive hover:bg-olive-light transition-colors"
+              className="lg:hidden rounded-lg p-1.5 sm:p-2 text-olive hover:bg-olive-light transition-colors shrink-0"
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
                 <img
                   src="/images/dimitri-logo-olive.png"
                   alt="DIMITRI DESIGN SCHOOL"
-                  className="h-6 sm:h-7 w-auto object-contain block shrink-0"
+                  className="h-5 sm:h-7 w-auto object-contain block shrink-0"
                 />
-                <span className="inline-flex items-center gap-1 rounded-full bg-cream border border-border-olive px-2.5 py-0.5 text-[11px] font-semibold text-olive">
-                  <Building2 className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-cream border border-border-olive px-2 sm:px-2.5 py-0.5 text-[10px] sm:text-[11px] font-semibold text-olive whitespace-nowrap">
+                  <Building2 className="h-3 w-3 shrink-0" />
                   {user.branchName ? `${user.branchName} BRANCH` : 'ALL BRANCHES'}
                 </span>
               </div>
-              {title && <p className="text-xs text-ink-secondary truncate mt-0.5">{title}</p>}
+              {title && <p className="text-[11px] sm:text-xs text-ink-secondary truncate mt-0.5">{title}</p>}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             {/* Notification Bell */}
             <div className="relative">
               <button
@@ -343,7 +343,7 @@ export function AppShell({
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white border border-border-olive shadow-modal z-40 overflow-hidden">
+                <div className="fixed left-3 right-3 top-16 sm:top-auto sm:left-auto sm:absolute sm:right-0 sm:mt-2 sm:w-96 rounded-2xl bg-white border border-border-olive shadow-modal z-40 overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-3 bg-cream-off border-b border-border-olive">
                     <span className="text-xs font-bold uppercase tracking-wider text-olive">
                       Notifications ({unreadCount} unread)
@@ -447,7 +447,7 @@ export function AppShell({
         </header>
 
         {/* Page Body */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto min-w-0">
           {(activeTab !== 'dashboard' || tabHistory.length > 0) && (
             <div className="mb-4 flex items-center gap-3 no-print">
               <button

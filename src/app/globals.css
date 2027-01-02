@@ -26,6 +26,8 @@ body {
   color: var(--dd-text-main);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  max-width: 100vw;
 }
 
 @layer components {
@@ -48,7 +50,7 @@ body {
     @apply inline-flex items-center justify-center gap-2 rounded-lg bg-status-error text-white px-4 py-2.5 text-sm font-medium transition-all hover:opacity-90 disabled:opacity-50;
   }
   .dd-input {
-    @apply w-full rounded-lg border border-border-olive bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-secondary/70 focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/20 transition-colors;
+    @apply w-full rounded-lg border border-border-olive bg-white px-3 sm:px-3.5 py-2.5 text-base sm:text-sm text-ink placeholder:text-ink-secondary/70 focus:border-olive focus:outline-none focus:ring-2 focus:ring-olive/20 transition-colors;
   }
   .dd-label {
     @apply block text-xs font-semibold uppercase tracking-wide text-ink-secondary mb-1.5;

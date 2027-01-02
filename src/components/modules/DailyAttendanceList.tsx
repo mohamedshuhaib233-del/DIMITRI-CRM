@@ -353,55 +353,93 @@ export function DailyAttendanceList({
           />
         </div>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm">
-            <thead>
-              <tr className="bg-cream-off/70 border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
-                <th className="py-2.5 px-4">Member</th>
-                <th className="py-2.5 px-3">Role</th>
-                <th className="py-2.5 px-3">Branch</th>
-                <th className="py-2.5 px-3">Course / Category</th>
-                <th className="py-2.5 px-3">Status</th>
-                <th className="py-2.5 px-4">Marked By</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-olive/50">
-              {filtered.map((r) => (
-                <tr key={r.id} className="hover:bg-cream-off/50">
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-2.5">
-                      <Avatar name={r.fullName} photoFileId={r.photoFileId} size="sm" />
-                      <div>
-                        <p className="font-semibold text-ink">{r.fullName}</p>
-                        <p className="text-[11px] font-mono text-ink-secondary">{r.registerNumber ?? '—'}</p>
-                      </div>
+        <>
+          {/* Mobile Single-Frame Card View */}
+          <div className="md:hidden divide-y divide-border-olive/60">
+            {filtered.map((r) => (
+              <div key={r.id} className="p-3.5 space-y-2 bg-white">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Avatar name={r.fullName} photoFileId={r.photoFileId} size="sm" />
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink truncate">{r.fullName}</p>
+                      <p className="text-[11px] font-mono text-ink-secondary truncate">{r.registerNumber ?? '—'}</p>
                     </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <span className="rounded-full bg-olive-light border border-border-olive px-2.5 py-0.5 text-[10px] font-bold text-olive">
+                  </div>
+                  <StatusBadge status={r.status} />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-secondary pt-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full bg-olive-light border border-border-olive px-2 py-0.5 text-[10px] font-bold text-olive">
                       {r.role}
                     </span>
-                  </td>
-                  <td className="py-3 px-3 text-xs font-medium text-ink">{r.branchName}</td>
-                  <td className="py-3 px-3 text-xs text-ink-secondary">{r.subtitle}</td>
-                  <td className="py-3 px-3">
-                    <StatusBadge status={r.status} />
-                  </td>
-                  <td className="py-3 px-4 text-xs text-ink-secondary">
-                    <span className="font-medium text-ink">{r.markedByName}</span>
-                    <span className="block text-[10px]">
-                      {new Date(r.updatedAt).toLocaleTimeString('en-IN', {
-                        timeZone: 'Asia/Kolkata',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                  </td>
+                    <span className="font-medium text-ink">{r.branchName}</span>
+                    <span>· {r.subtitle}</span>
+                  </div>
+                  <span className="text-[10px]">
+                    by <strong className="text-ink">{r.markedByName}</strong> ·{' '}
+                    {new Date(r.updatedAt).toLocaleTimeString('en-IN', {
+                      timeZone: 'Asia/Kolkata',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead>
+                <tr className="bg-cream-off/70 border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary">
+                  <th className="py-2.5 px-4">Member</th>
+                  <th className="py-2.5 px-3">Role</th>
+                  <th className="py-2.5 px-3">Branch</th>
+                  <th className="py-2.5 px-3">Course / Category</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-4">Marked By</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border-olive/50">
+                {filtered.map((r) => (
+                  <tr key={r.id} className="hover:bg-cream-off/50">
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2.5">
+                        <Avatar name={r.fullName} photoFileId={r.photoFileId} size="sm" />
+                        <div>
+                          <p className="font-semibold text-ink">{r.fullName}</p>
+                          <p className="text-[11px] font-mono text-ink-secondary">{r.registerNumber ?? '—'}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="py-3 px-3">
+                      <span className="rounded-full bg-olive-light border border-border-olive px-2.5 py-0.5 text-[10px] font-bold text-olive">
+                        {r.role}
+                      </span>
+                    </td>
+                    <td className="py-3 px-3 text-xs font-medium text-ink">{r.branchName}</td>
+                    <td className="py-3 px-3 text-xs text-ink-secondary">{r.subtitle}</td>
+                    <td className="py-3 px-3">
+                      <StatusBadge status={r.status} />
+                    </td>
+                    <td className="py-3 px-4 text-xs text-ink-secondary">
+                      <span className="font-medium text-ink">{r.markedByName}</span>
+                      <span className="block text-[10px]">
+                        {new Date(r.updatedAt).toLocaleTimeString('en-IN', {
+                          timeZone: 'Asia/Kolkata',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </div>
   );

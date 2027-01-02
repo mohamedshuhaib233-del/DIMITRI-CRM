@@ -285,7 +285,42 @@ export default function StaffDashboardPage() {
                 </button>
               </div>
             </div>
-            <div className="overflow-x-auto">
+            {/* Mobile Single-Frame Cards */}
+            <div className="md:hidden divide-y divide-border-olive/60">
+              {branchStudents.map((s) => (
+                <div key={s.id} className="p-3.5 space-y-2 bg-white">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Avatar name={s.fullName} photoFileId={s.photoFileId} size="sm" />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-ink truncate">{s.fullName}</p>
+                        <p className="text-[11px] font-mono text-ink-secondary truncate">{s.registerNumber}</p>
+                      </div>
+                    </div>
+                    <StatusBadge status={s.todayAttendance} />
+                  </div>
+                  <p className="text-xs text-ink-secondary">{s.course?.name}</p>
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <StatusBadge status={s.feeStatus} />
+                      {s.balanceFee > 0 && <span className="text-[11px] text-ink-secondary">Bal {formatINR(s.balanceFee)}</span>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('students')}
+                      className="dd-btn-secondary py-1.5 px-3 text-xs"
+                    >
+                      Details
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {branchStudents.length === 0 && (
+                <p className="py-8 text-center text-xs text-ink-secondary">No students enrolled in this branch yet.</p>
+              )}
+            </div>
+
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary bg-cream-off/50">
@@ -374,7 +409,53 @@ export default function StaffDashboardPage() {
                   </button>
                 </div>
               </div>
-              <div className="overflow-x-auto">
+              {/* Mobile Single-Frame Cards */}
+              <div className="md:hidden divide-y divide-border-olive/60">
+                {branchStaff.map((sf) => (
+                  <div key={sf.id} className="p-3.5 space-y-2 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar name={sf.fullName} photoFileId={sf.photoFileId} size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-ink truncate flex items-center gap-1.5">
+                            <span className="truncate">{sf.fullName}</span>
+                            {sf.isAdmin && (
+                              <span className="rounded-full bg-olive text-cream px-1.5 py-0.5 text-[9px] font-bold shrink-0">
+                                Admin
+                              </span>
+                            )}
+                            {sf.userId === user.id && (
+                              <span className="rounded-full bg-olive-light px-1.5 py-0.5 text-[9px] font-semibold text-olive shrink-0">
+                                You
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] font-mono text-ink-secondary truncate">{sf.registerNumber}</p>
+                        </div>
+                      </div>
+                      <StatusBadge status={sf.todayAttendance} />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-ink-secondary">
+                        {sf.isAdmin ? 'Branch Admin · Administration' : (STAFF_CATEGORY_LABELS[sf.category as StaffCategory] ?? sf.category)} ·{' '}
+                        <strong className="text-olive">{sf.attendanceStats?.percentage ?? 0}%</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('staffs')}
+                        className="dd-btn-secondary py-1.5 px-3 text-xs shrink-0"
+                      >
+                        Profile
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {branchStaff.length === 0 && (
+                  <p className="py-8 text-center text-xs text-ink-secondary">No staff members in this branch yet.</p>
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary bg-cream-off/50">
@@ -493,7 +574,53 @@ export default function StaffDashboardPage() {
                   </button>
                 </div>
               </div>
-              <div className="overflow-x-auto">
+              {/* Mobile Single-Frame Cards */}
+              <div className="md:hidden divide-y divide-border-olive/60">
+                {branchStaff.map((sf) => (
+                  <div key={sf.id} className="p-3.5 space-y-2 bg-white">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Avatar name={sf.fullName} photoFileId={sf.photoFileId} size="sm" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-ink truncate flex items-center gap-1.5">
+                            <span className="truncate">{sf.fullName}</span>
+                            {sf.isAdmin && (
+                              <span className="rounded-full bg-olive text-cream px-1.5 py-0.5 text-[9px] font-bold shrink-0">
+                                Admin
+                              </span>
+                            )}
+                            {sf.userId === user.id && (
+                              <span className="rounded-full bg-olive-light px-1.5 py-0.5 text-[9px] font-semibold text-olive shrink-0">
+                                You
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] font-mono text-ink-secondary truncate">{sf.registerNumber}</p>
+                        </div>
+                      </div>
+                      <StatusBadge status={sf.todayAttendance} />
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="text-ink-secondary">
+                        {sf.isAdmin ? 'Branch Admin · Administration' : (STAFF_CATEGORY_LABELS[sf.category as StaffCategory] ?? sf.category)} ·{' '}
+                        <strong className="text-olive">{sf.attendanceStats?.percentage ?? 0}%</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('staffs')}
+                        className="dd-btn-secondary py-1.5 px-3 text-xs shrink-0"
+                      >
+                        Profile
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {branchStaff.length === 0 && (
+                  <p className="py-8 text-center text-xs text-ink-secondary">No staff members in this branch yet.</p>
+                )}
+              </div>
+
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-border-olive text-[11px] font-bold uppercase tracking-wider text-ink-secondary bg-cream-off/50">
