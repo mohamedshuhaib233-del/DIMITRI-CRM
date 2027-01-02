@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Eye, GraduationCap, Search } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarCheck, Eye, GraduationCap, Search } from 'lucide-react';
 import { Avatar } from '@/components/ui/Avatar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { Modal } from '@/components/ui/Modal';
@@ -68,9 +68,11 @@ interface StudentDetail {
 export function StudentsModule({
   branchIdFilter,
   initialCourseId,
+  onMarkAttendance,
 }: {
   branchIdFilter?: string;
   initialCourseId?: string | null;
+  onMarkAttendance?: () => void;
 }) {
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,11 +180,18 @@ export function StudentsModule({
               : 'Select a course card to view its student roster, or search across all courses'}
           </p>
         </div>
-        {selectedCourseId && (
-          <button type="button" onClick={() => setSelectedCourseId(null)} className="dd-btn-secondary text-xs">
-            <ArrowLeft className="h-3.5 w-3.5" /> Back to Course Cards
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {onMarkAttendance && (
+            <button type="button" onClick={onMarkAttendance} className="dd-btn-primary text-xs py-2 px-4">
+              <CalendarCheck className="h-4 w-4" /> Mark / Edit Student Attendance
+            </button>
+          )}
+          {selectedCourseId && (
+            <button type="button" onClick={() => setSelectedCourseId(null)} className="dd-btn-secondary text-xs">
+              <ArrowLeft className="h-3.5 w-3.5" /> Back to Course Cards
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Course Cards (shown when no course is drilled into) */}

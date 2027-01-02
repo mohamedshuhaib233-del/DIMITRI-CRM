@@ -90,6 +90,9 @@ export function AttendanceModule({
       .then((r) => r.json())
       .then((j) => {
         if (j.ok) setCourses(j.data);
+      })
+      .catch(() => {
+        // Non-fatal; roster still loads without course filter
       });
   }, [branchId]);
 
@@ -107,20 +110,30 @@ export function AttendanceModule({
       });
       const res = await fetch(`/api/attendance?${qs.toString()}`);
       const json = await res.json();
-      if (json.ok) {
-        setRoster(json.data.roster);
-        setAudits(json.data.recentAudits ?? []);
-        const init: Record<string, AttendanceStatus> = {};
-        const validSet = new Set<string>(STAFF_ATTENDANCE_STATUSES);
-        for (const r of json.data.roster as RosterEntry[]) {
-          if (validSet.has(r.currentStatus)) {
-            init[r.userId] = r.currentStatus as AttendanceStatus;
-          } else {
-            init[r.userId] = 'PRESENT';
-          }
-        }
-        setStatuses(init);
+      if (!res.ok || !json.ok) {
+        setRoster([]);
+        setAudits([]);
+        setMessage({ type: 'err', text: json.error || 'Could not load attendance roster. Please retry.' });
+        return;
       }
+      setRoster(json.data.roster);
+      setAudits(json.data.recentAudits ?? []);
+      const init: Record<string, AttendanceStatus> = {};
+      const validSet = new Set<string>(STAFF_ATTENDANCE_STATUSES);
+      for (const r of json.data.roster as RosterEntry[]) {
+        if (validSet.has(r.currentStatus)) {
+          init[r.userId] = r.currentStatus as AttendanceStatus;
+        } else {
+          init[r.userId] = 'PRESENT';
+        }
+      }
+      setStatuses(init);
+    } catch (err) {
+      setRoster([]);
+      setMessage({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'Network error loading attendance roster.',
+      });
     } finally {
       setLoading(false);
     }

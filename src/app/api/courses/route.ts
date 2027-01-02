@@ -26,15 +26,21 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    // Attach active student counts
-    const enriched = await Promise.all(
-      courses.map(async (c) => {
-        const activeStudents = await prisma.studentProfile.count({
-          where: { courseId: c.id, user: { status: 'ACTIVE' } },
-        });
-        return { ...c, activeStudents };
-      })
-    );
+    // Attach active student counts in a single grouped query (pooler-safe)
+    const courseIds = courses.map((c) => c.id);
+    const activeGroups =
+      courseIds.length > 0
+        ? await prisma.studentProfile.groupBy({
+            by: ['courseId'],
+            where: { courseId: { in: courseIds }, user: { status: 'ACTIVE' } },
+            _count: { _all: true },
+          })
+        : [];
+    const activeByCourse = new Map(activeGroups.map((g) => [g.courseId, g._count._all]));
+    const enriched = courses.map((c) => ({
+      ...c,
+      activeStudents: activeByCourse.get(c.id) ?? 0,
+    }));
 
     return jsonOk(enriched);
   } catch (err) {

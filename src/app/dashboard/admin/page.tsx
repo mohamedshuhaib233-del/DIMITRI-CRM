@@ -42,17 +42,34 @@ export default function AdminDashboardPage() {
   const [overview, setOverview] = useState<any>(null);
   const [personal, setPersonal] = useState<any>(null);
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [attEntryRole, setAttEntryRole] = useState<'STUDENT' | 'STAFF'>('STUDENT');
+  const [attEntryKey, setAttEntryKey] = useState(0);
   const [selectedCourseForStudents, setSelectedCourseForStudents] = useState<string | null>(null);
   const [salaryYear, setSalaryYear] = useState(now.year);
   const [attYear, setAttYear] = useState(now.year);
   const [attMonth, setAttMonth] = useState(now.month);
   const [loading, setLoading] = useState(true);
 
+  const openAttendanceEntry = (role: 'STUDENT' | 'STAFF') => {
+    setAttEntryRole(role);
+    setAttEntryKey((k) => k + 1);
+    setActiveTab('attendance');
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    const tab = sp.get('tab');
+    if (tab) setActiveTab(tab);
+    const role = sp.get('role');
+    if (role === 'STAFF' || role === 'STUDENT') setAttEntryRole(role);
+  }, []);
+
   const loadAll = async (sYear = salaryYear, aYear = attYear, aMonth = attMonth) => {
     try {
-      const [sRes, bRes] = await Promise.all([fetch('/api/auth/session'), fetch('/api/branches')]);
+      // Sequential fetches avoid Supabase pooler connection_limit=1 contention
+      const sRes = await fetch('/api/auth/session');
       const sJson = await sRes.json();
-      const bJson = await bRes.json();
       if (!sJson.ok || !sJson.data.user) {
         router.push('/login');
         return;
@@ -62,15 +79,17 @@ export default function AdminDashboardPage() {
         return;
       }
       setUser(sJson.data.user);
+
+      const bRes = await fetch('/api/branches');
+      const bJson = await bRes.json();
       if (bJson.ok) setBranches(bJson.data);
 
-      const [oRes, pRes] = await Promise.all([
-        fetch('/api/dashboard/admin'),
-        fetch(`/api/dashboard/staff?year=${sYear}&attYear=${aYear}&month=${aMonth}`),
-      ]);
+      const oRes = await fetch('/api/dashboard/admin');
       const oJson = await oRes.json();
-      const pJson = await pRes.json();
       if (oJson.ok) setOverview(oJson.data);
+
+      const pRes = await fetch(`/api/dashboard/staff?year=${sYear}&attYear=${aYear}&month=${aMonth}`);
+      const pJson = await pRes.json();
       if (pJson.ok) setPersonal(pJson.data);
     } finally {
       setLoading(false);
@@ -184,14 +203,14 @@ export default function AdminDashboardPage() {
               subtitle={`${st.todayStudentAttendance.absent} absent · ${st.todayStudentAttendance.leave} leave`}
               icon={CalendarCheck}
               tone="success"
-              onClick={() => setActiveTab('attendance')}
+              onClick={() => openAttendanceEntry('STUDENT')}
             />
             <StatCard
               label="Today's Staff Attendance"
               value={`${st.todayStaffAttendance.attended ?? st.todayStaffAttendance.present} / ${st.todayStaffAttendance.totalMarked}`}
               subtitle={`${st.todayStaffAttendance.present} present · ${st.todayStaffAttendance.halfDay ?? 0} half day · ${st.todayStaffAttendance.late ?? 0} late · ${st.todayStaffAttendance.absent} absent`}
               icon={CalendarCheck}
-              onClick={() => setActiveTab('attendance')}
+              onClick={() => openAttendanceEntry('STAFF')}
             />
             <StatCard
               label="Pending Student Fees"
@@ -222,6 +241,34 @@ export default function AdminDashboardPage() {
               icon={BookOpen}
               onClick={() => setActiveTab('courses')}
             />
+          </div>
+
+          <div className="dd-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-cream-off">
+            <div>
+              <h3 className="text-sm font-bold text-olive flex items-center gap-2">
+                <CalendarCheck className="h-4 w-4" />
+                Mark &amp; Edit Attendance — {overview.branch?.name} Branch
+              </h3>
+              <p className="text-xs text-ink-secondary mt-0.5">
+                Mark or edit daily attendance for both Students and Staff (Present, Half Day, Late, Absent, Leave)
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => openAttendanceEntry('STUDENT')}
+                className="dd-btn-primary text-xs py-2 px-4"
+              >
+                <GraduationCap className="h-3.5 w-3.5" /> Student Attendance
+              </button>
+              <button
+                type="button"
+                onClick={() => openAttendanceEntry('STAFF')}
+                className="dd-btn-secondary text-xs py-2 px-4"
+              >
+                <Briefcase className="h-3.5 w-3.5" /> Staff Attendance
+              </button>
+            </div>
           </div>
 
           <div className="dd-card p-5">
@@ -325,10 +372,16 @@ export default function AdminDashboardPage() {
         <StudentsModule
           branchIdFilter={user.branchId ?? undefined}
           initialCourseId={selectedCourseForStudents}
+          onMarkAttendance={perms.has('MANAGE_ATTENDANCE') ? () => openAttendanceEntry('STUDENT') : undefined}
         />
       )}
 
-      {activeTab === 'staffs' && <StaffsModule branchIdFilter={user.branchId ?? undefined} />}
+      {activeTab === 'staffs' && (
+        <StaffsModule
+          branchIdFilter={user.branchId ?? undefined}
+          onMarkAttendance={perms.has('MANAGE_ATTENDANCE') ? () => openAttendanceEntry('STAFF') : undefined}
+        />
+      )}
 
       {activeTab === 'courses' && (
         <CoursesModule
@@ -344,9 +397,12 @@ export default function AdminDashboardPage() {
 
       {activeTab === 'attendance' && (
         <AttendanceModule
+          key={`admin-att-${attEntryKey}`}
           branches={branches}
           defaultBranchId={user.branchId ?? ''}
           canSwitchBranch={false}
+          allowedRoles={['STUDENT', 'STAFF']}
+          initialRole={attEntryRole}
           currentUserId={user.id}
         />
       )}

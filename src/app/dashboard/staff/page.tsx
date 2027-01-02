@@ -47,17 +47,33 @@ export default function StaffDashboardPage() {
   const [branchStudents, setBranchStudents] = useState<any[]>([]);
   const [branchStaff, setBranchStaff] = useState<any[]>([]);
   const [attEntryRole, setAttEntryRole] = useState<'STUDENT' | 'STAFF'>('STUDENT');
+  const [attEntryKey, setAttEntryKey] = useState(0);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [salaryYear, setSalaryYear] = useState(now.year);
   const [attYear, setAttYear] = useState(now.year);
   const [attMonth, setAttMonth] = useState(now.month);
   const [loading, setLoading] = useState(true);
 
+  const openAttendanceEntry = (role: 'STUDENT' | 'STAFF') => {
+    setAttEntryRole(role);
+    setAttEntryKey((k) => k + 1);
+    setActiveTab('att-entry');
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const sp = new URLSearchParams(window.location.search);
+    const tab = sp.get('tab');
+    if (tab) setActiveTab(tab);
+    const role = sp.get('role');
+    if (role === 'STAFF' || role === 'STUDENT') setAttEntryRole(role);
+  }, []);
+
   const loadAll = async (sYear = salaryYear, aYear = attYear, aMonth = attMonth) => {
     try {
-      const [sRes, bRes] = await Promise.all([fetch('/api/auth/session'), fetch('/api/branches')]);
+      // Sequential fetches avoid Supabase pooler connection_limit=1 contention
+      const sRes = await fetch('/api/auth/session');
       const sJson = await sRes.json();
-      const bJson = await bRes.json();
       if (!sJson.ok || !sJson.data.user) {
         router.push('/login');
         return;
@@ -67,23 +83,28 @@ export default function StaffDashboardPage() {
         return;
       }
       setUser(sJson.data.user);
+
+      const bRes = await fetch('/api/branches');
+      const bJson = await bRes.json();
       if (bJson.ok) setBranches(bJson.data);
 
       const userPerms = new Set(sJson.data.user.permissions ?? []);
-      const [dRes, stRes, sfRes] = await Promise.all([
-        fetch(`/api/dashboard/staff?year=${sYear}&attYear=${aYear}&month=${aMonth}`),
-        fetch('/api/students'),
-        userPerms.has('VIEW_STAFF') ? fetch('/api/staff') : Promise.resolve(null),
-      ]);
+      const dRes = await fetch(`/api/dashboard/staff?year=${sYear}&attYear=${aYear}&month=${aMonth}`);
       const dJson = await dRes.json();
       if (dJson.ok) setData(dJson.data);
+
+      const stRes = await fetch('/api/students');
       if (stRes.ok) {
         const stJson = await stRes.json();
         if (stJson.ok) setBranchStudents(stJson.data);
       }
-      if (sfRes && sfRes.ok) {
-        const sfJson = await sfRes.json();
-        if (sfJson.ok) setBranchStaff(sfJson.data);
+
+      if (userPerms.has('VIEW_STAFF')) {
+        const sfRes = await fetch('/api/staff');
+        if (sfRes.ok) {
+          const sfJson = await sfRes.json();
+          if (sfJson.ok) setBranchStaff(sfJson.data);
+        }
       }
     } finally {
       setLoading(false);
@@ -219,20 +240,14 @@ export default function StaffDashboardPage() {
               <div className="flex flex-wrap gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => {
-                    setAttEntryRole('STUDENT');
-                    setActiveTab('att-entry');
-                  }}
+                  onClick={() => openAttendanceEntry('STUDENT')}
                   className="dd-btn-primary text-xs py-2 px-4"
                 >
                   <GraduationCap className="h-3.5 w-3.5" /> Student Attendance
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setAttEntryRole('STAFF');
-                    setActiveTab('att-entry');
-                  }}
+                  onClick={() => openAttendanceEntry('STAFF')}
                   className="dd-btn-secondary text-xs py-2 px-4"
                 >
                   <Briefcase className="h-3.5 w-3.5" /> Staff Attendance
@@ -255,10 +270,7 @@ export default function StaffDashboardPage() {
                 {isAdminStaff && perms.has('MANAGE_ATTENDANCE') && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setAttEntryRole('STUDENT');
-                      setActiveTab('att-entry');
-                    }}
+                    onClick={() => openAttendanceEntry('STUDENT')}
                     className="dd-btn-primary text-xs py-1.5 px-3"
                   >
                     Mark / Edit Attendance
@@ -347,10 +359,7 @@ export default function StaffDashboardPage() {
                   {perms.has('MANAGE_ATTENDANCE') && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setAttEntryRole('STAFF');
-                        setActiveTab('att-entry');
-                      }}
+                      onClick={() => openAttendanceEntry('STAFF')}
                       className="dd-btn-primary text-xs py-1.5 px-3"
                     >
                       Mark / Edit Attendance
@@ -469,10 +478,7 @@ export default function StaffDashboardPage() {
                   {perms.has('MANAGE_ATTENDANCE') && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setAttEntryRole('STAFF');
-                        setActiveTab('att-entry');
-                      }}
+                      onClick={() => openAttendanceEntry('STAFF')}
                       className="dd-btn-primary text-xs py-1.5 px-3"
                     >
                       Mark / Edit Attendance
@@ -626,24 +632,21 @@ export default function StaffDashboardPage() {
       )}
 
       {activeTab === 'students' && perms.has('VIEW_STUDENTS') && (
-        <StudentsModule branchIdFilter={user.branchId ?? undefined} />
+        <StudentsModule
+          branchIdFilter={user.branchId ?? undefined}
+          onMarkAttendance={perms.has('MANAGE_ATTENDANCE') ? () => openAttendanceEntry('STUDENT') : undefined}
+        />
       )}
       {activeTab === 'staffs' && isAdminStaff && perms.has('VIEW_STAFF') && (
         <StaffsModule
           branchIdFilter={user.branchId ?? undefined}
           hideSalary
-          onMarkAttendance={
-            perms.has('MANAGE_ATTENDANCE')
-              ? () => {
-                  setAttEntryRole('STAFF');
-                  setActiveTab('att-entry');
-                }
-              : undefined
-          }
+          onMarkAttendance={perms.has('MANAGE_ATTENDANCE') ? () => openAttendanceEntry('STAFF') : undefined}
         />
       )}
       {activeTab === 'att-entry' && perms.has('MANAGE_ATTENDANCE') && (
         <AttendanceModule
+          key={`staff-att-${attEntryKey}`}
           branches={branches}
           defaultBranchId={user.branchId ?? ''}
           canSwitchBranch={perms.has('VIEW_ALL_BRANCHES')}
