@@ -34,12 +34,19 @@ export async function GET(req: NextRequest) {
       where.branchId = user.branchId;
     }
 
-    // Strict role visibility hierarchy
+    // Strict role visibility hierarchy (Admins are included under Staff filter)
     if (user.role !== 'FOUNDER') {
       if (userRoleParam === 'ADMIN') {
-        throw new AppError('Only the Founder can view Admin attendance.', 403, 'FORBIDDEN');
+        throw new AppError('Only the Founder can view Admin-only attendance.', 403, 'FORBIDDEN');
       }
-      where.userRole = userRoleParam !== 'ALL' ? userRoleParam : { in: ['STUDENT', 'STAFF'] };
+      where.userRole =
+        userRoleParam === 'STUDENT'
+          ? 'STUDENT'
+          : userRoleParam === 'STAFF'
+            ? { in: ['STAFF', 'ADMIN'] }
+            : { in: ['STUDENT', 'STAFF', 'ADMIN'] };
+    } else if (userRoleParam === 'STAFF') {
+      where.userRole = { in: ['STAFF', 'ADMIN'] };
     } else if (userRoleParam !== 'ALL') {
       where.userRole = userRoleParam;
     }

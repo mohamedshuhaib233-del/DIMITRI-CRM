@@ -56,7 +56,11 @@ export async function GET(req: NextRequest) {
 
     const existingRecords = date
       ? await prisma.attendanceRecord.findMany({
-          where: { branchId, date, userRole },
+          where: {
+            branchId,
+            date,
+            userRole: userRole === 'STAFF' ? { in: ['STAFF', 'ADMIN'] } : userRole,
+          },
           include: { marker: { select: { fullName: true } } },
         })
       : [];
@@ -119,6 +123,33 @@ export async function GET(req: NextRequest) {
           updatedAt: rec?.updatedAt ?? null,
         };
       });
+
+      // Include branch Admins inside the Staff attendance roster (Admin is also a staff member)
+      if (!category || category === 'ALL' || category === 'ADMINISTRATION') {
+        const admins = await prisma.adminProfile.findMany({
+          where: { branchId, user: { status: 'ACTIVE' } },
+          include: {
+            user: { select: { id: true, fullName: true, registerNumber: true, photoFileId: true } },
+          },
+          orderBy: { user: { fullName: 'asc' } },
+        });
+        const adminRoster = admins.map((a) => {
+          const rec = byUser.get(a.user.id);
+          return {
+            userId: a.user.id,
+            fullName: a.user.fullName,
+            registerNumber: a.user.registerNumber,
+            photoFileId: a.user.photoFileId,
+            subtitle: 'Branch Admin · Administration',
+            courseId: null,
+            currentStatus: rec?.status ?? 'NOT_MARKED',
+            notes: rec?.notes ?? null,
+            markedByName: rec?.marker.fullName ?? null,
+            updatedAt: rec?.updatedAt ?? null,
+          };
+        });
+        roster = [...adminRoster, ...roster].sort((a, b) => a.fullName.localeCompare(b.fullName));
+      }
     } else if (userRole === 'ADMIN') {
       const admins = await prisma.adminProfile.findMany({
         where: { branchId, user: { status: 'ACTIVE' } },
@@ -186,7 +217,22 @@ export async function POST(req: NextRequest) {
       let saved = 0;
       let corrected = 0;
 
+      // Resolve actual User.role per entry so Admins marked inside the Staff roster store userRole='ADMIN'
+      const entryUserIds = parsed.entries.map((e) => e.userId);
+      const userRolesList = await tx.user.findMany({
+        where: { id: { in: entryUserIds } },
+        select: { id: true, role: true },
+      });
+      const roleById = new Map(userRolesList.map((u) => [u.id, u.role]));
+
       for (const entry of parsed.entries) {
+        const actualRole = roleById.get(entry.userId) ?? parsed.userRole;
+        const notifLink =
+          actualRole === 'STUDENT'
+            ? '/dashboard/student?tab=attendance'
+            : actualRole === 'ADMIN'
+              ? '/dashboard/admin?tab=my-attendance'
+              : '/dashboard/staff?tab=attendance';
         const existing = await tx.attendanceRecord.findUnique({
           where: { userId_date: { userId: entry.userId, date: parsed.date } },
         });
@@ -218,7 +264,7 @@ export async function POST(req: NextRequest) {
                 type: 'ATTENDANCE_UPDATE',
                 title: 'Attendance Updated',
                 message: `Your attendance for ${parsed.date} was updated to ${entry.status}.`,
-                link: parsed.userRole === 'STUDENT' ? '/dashboard/student?tab=attendance' : '/dashboard/staff?tab=attendance',
+                link: notifLink,
               },
               tx
             );
@@ -227,7 +273,7 @@ export async function POST(req: NextRequest) {
           await tx.attendanceRecord.create({
             data: {
               userId: entry.userId,
-              userRole: parsed.userRole,
+              userRole: actualRole,
               branchId: parsed.branchId,
               courseId: parsed.courseId ?? null,
               date: parsed.date,
@@ -244,7 +290,7 @@ export async function POST(req: NextRequest) {
               type: 'ATTENDANCE_UPDATE',
               title: 'Attendance Marked',
               message: `Your attendance for ${parsed.date} is marked as ${entry.status}.`,
-              link: parsed.userRole === 'STUDENT' ? '/dashboard/student?tab=attendance' : '/dashboard/staff?tab=attendance',
+              link: notifLink,
             },
             tx
           );

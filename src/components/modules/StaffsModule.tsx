@@ -19,6 +19,8 @@ import {
 interface StaffRow {
   id: string;
   userId: string;
+  role?: 'STAFF' | 'ADMIN';
+  isAdmin?: boolean;
   fullName: string;
   registerNumber: string | null;
   phone?: string | null;
@@ -96,12 +98,19 @@ export function StaffsModule({
         <Avatar name={s.fullName} photoFileId={s.photoFileId} size="md" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-ink truncate">{s.fullName}</h3>
+            <h3 className="text-sm font-bold text-ink truncate flex items-center gap-1.5">
+              <span className="truncate">{s.fullName}</span>
+              {s.isAdmin && (
+                <span className="shrink-0 rounded-full bg-olive text-cream px-2 py-0.5 text-[10px] font-bold">
+                  Admin
+                </span>
+              )}
+            </h3>
             <StatusBadge status={s.status} />
           </div>
           <p className="text-xs font-mono text-ink-secondary">{s.registerNumber}</p>
           <p className="text-xs font-semibold text-olive mt-1">
-            {STAFF_CATEGORY_LABELS[s.category]} · {s.branch.name}
+            {s.isAdmin ? 'Branch Admin · Administration' : STAFF_CATEGORY_LABELS[s.category]} · {s.branch.name}
           </p>
         </div>
       </div>

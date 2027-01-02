@@ -377,6 +377,11 @@ export default function StaffDashboardPage() {
                             <Avatar name={sf.fullName} photoFileId={sf.photoFileId} size="sm" />
                             <span className="font-semibold text-ink">
                               {sf.fullName}
+                              {sf.isAdmin && (
+                                <span className="ml-1.5 rounded-full bg-olive text-cream px-2 py-0.5 text-[10px] font-bold">
+                                  Admin
+                                </span>
+                              )}
                               {sf.userId === user.id && (
                                 <span className="ml-1.5 rounded-full bg-olive-light px-2 py-0.5 text-[10px] font-semibold text-olive">
                                   You
@@ -386,7 +391,9 @@ export default function StaffDashboardPage() {
                           </div>
                         </td>
                         <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{sf.registerNumber}</td>
-                        <td className="py-3 px-3 text-xs">{STAFF_CATEGORY_LABELS[sf.category as StaffCategory] ?? sf.category}</td>
+                        <td className="py-3 px-3 text-xs">
+                          {sf.isAdmin ? 'Branch Admin · Administration' : (STAFF_CATEGORY_LABELS[sf.category as StaffCategory] ?? sf.category)}
+                        </td>
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-1.5">
                             <StatusBadge status={sf.todayAttendance} />
@@ -490,6 +497,11 @@ export default function StaffDashboardPage() {
                             <Avatar name={sf.fullName} photoFileId={sf.photoFileId} size="sm" />
                             <span className="font-semibold text-ink">
                               {sf.fullName}
+                              {sf.isAdmin && (
+                                <span className="ml-1.5 rounded-full bg-olive text-cream px-2 py-0.5 text-[10px] font-bold">
+                                  Admin
+                                </span>
+                              )}
                               {sf.userId === user.id && (
                                 <span className="ml-1.5 rounded-full bg-olive-light px-2 py-0.5 text-[10px] font-semibold text-olive">
                                   You
@@ -499,7 +511,9 @@ export default function StaffDashboardPage() {
                           </div>
                         </td>
                         <td className="py-3 px-3 font-mono text-xs text-ink-secondary">{sf.registerNumber}</td>
-                        <td className="py-3 px-3 text-xs">{STAFF_CATEGORY_LABELS[sf.category as StaffCategory] ?? sf.category}</td>
+                        <td className="py-3 px-3 text-xs">
+                          {sf.isAdmin ? 'Branch Admin · Administration' : (STAFF_CATEGORY_LABELS[sf.category as StaffCategory] ?? sf.category)}
+                        </td>
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-1.5">
                             <StatusBadge status={sf.todayAttendance} />

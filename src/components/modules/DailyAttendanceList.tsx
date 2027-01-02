@@ -226,9 +226,9 @@ export function DailyAttendanceList({
               onChange={(e) => setRoleFilter(e.target.value as 'ALL' | 'STUDENT' | 'STAFF' | 'ADMIN')}
               className="dd-input py-2 text-xs"
             >
-              <option value="ALL">All (Students &amp; Staff{isFounder ? ' & Admins' : ''})</option>
+              <option value="ALL">All (Students, Staff &amp; Admins)</option>
               <option value="STUDENT">Students Only</option>
-              <option value="STAFF">Staff Only</option>
+              <option value="STAFF">Staff &amp; Admins</option>
               {isFounder && <option value="ADMIN">Admins Only</option>}
             </select>
           </div>
