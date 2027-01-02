@@ -50,17 +50,31 @@ export async function issueOtp(phone: string, purpose: OtpPurpose) {
   }
 
   if (provider === 'msg91' && process.env.MSG91_AUTH_KEY && process.env.MSG91_TEMPLATE_ID) {
-    const res = await fetch('https://control.msg91.com/api/v5/otp', {
-      method: 'POST',
-      headers: { authkey: process.env.MSG91_AUTH_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        template_id: process.env.MSG91_TEMPLATE_ID,
-        mobile: `91${phone}`,
-        otp: code,
-      }),
+    const params = new URLSearchParams({
+      template_id: process.env.MSG91_TEMPLATE_ID.trim(),
+      mobile: `91${phone}`,
+      otp: code,
+      otp_length: '6',
+      otp_expiry: '10',
     });
-    if (!res.ok) {
-      throw new AppError('Failed to send OTP via MSG91.', 502);
+    const res = await fetch(`https://control.msg91.com/api/v5/otp?${params.toString()}`, {
+      method: 'POST',
+      headers: {
+        authkey: process.env.MSG91_AUTH_KEY.trim(),
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+      },
+      body: JSON.stringify({ OTP: code }),
+    });
+    const msgJson = (await res.json().catch(() => null)) as { type?: string; message?: string } | null;
+    if (!res.ok || msgJson?.type === 'error') {
+      console.error('[MSG91 OTP ERROR]', res.status, msgJson);
+      throw new AppError(
+        msgJson?.message
+          ? `SMS delivery failed: ${msgJson.message}`
+          : 'Failed to send OTP via MSG91.',
+        502
+      );
     }
     return { id: record.id, expiresAt, devOtp: undefined as string | undefined, provider: 'msg91' };
   }

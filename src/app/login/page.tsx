@@ -471,7 +471,7 @@ function LoginFormContent() {
                   onChange={(e) => setOtpRememberMe(e.target.checked)}
                   className="rounded border-border-olive accent-[#455230]"
                 />
-                Remember me (30 days)
+                Remember me (90 days)
               </label>
 
               {error && (
@@ -715,7 +715,7 @@ function LoginFormContent() {
               onChange={(e) => setRememberMe(e.target.checked)}
               className="rounded border-border-olive accent-[#455230]"
             />
-            Remember me (30 days)
+            Remember me (90 days)
           </label>
           <button
             type="button"
