@@ -6,6 +6,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
+import { DailyAttendanceList } from '@/components/modules/DailyAttendanceList';
 import { formatDateIST, getTodayIST, STAFF_CATEGORIES, STAFF_CATEGORY_LABELS } from '@/lib/constants';
 
 interface Branch {
@@ -38,6 +39,7 @@ export function AttendanceModule({
   allowedRoles = ['STUDENT', 'STAFF'],
   initialRole,
   currentUserId,
+  isFounder = false,
 }: {
   branches: Branch[];
   defaultBranchId: string;
@@ -45,6 +47,7 @@ export function AttendanceModule({
   allowedRoles?: Array<'STUDENT' | 'STAFF'>;
   initialRole?: 'STUDENT' | 'STAFF';
   currentUserId?: string;
+  isFounder?: boolean;
 }) {
   const [branchId, setBranchId] = useState(defaultBranchId || branches[0]?.id || '');
   const [userRole, setUserRole] = useState<'STUDENT' | 'STAFF'>(initialRole ?? allowedRoles[0] ?? 'STUDENT');
@@ -59,6 +62,7 @@ export function AttendanceModule({
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [reportRefreshKey, setReportRefreshKey] = useState(0);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
@@ -152,8 +156,9 @@ export function AttendanceModule({
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || 'Failed to save attendance.');
-      setMessage({ type: 'ok', text: json.data.message });
+      setMessage({ type: 'ok', text: `${json.data.message} Full attendance list updated below.` });
       setReason('');
+      setReportRefreshKey((k) => k + 1);
       loadRoster();
     } catch (err) {
       setMessage({ type: 'err', text: err instanceof Error ? err.message : 'Failed to save attendance.' });
@@ -389,6 +394,17 @@ export function AttendanceModule({
           />
         </div>
       </div>
+
+      {/* Full Saved Attendance List for Selected Date */}
+      <DailyAttendanceList
+        branches={branches}
+        defaultBranchId={canSwitchBranch ? 'ALL' : branchId}
+        canSwitchBranch={canSwitchBranch}
+        isFounder={isFounder}
+        dateOverride={date}
+        refreshKey={reportRefreshKey}
+        title="Full Attendance List"
+      />
 
       {/* Audit Log */}
       {audits.length > 0 && (

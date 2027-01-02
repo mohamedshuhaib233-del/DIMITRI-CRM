@@ -36,6 +36,7 @@ import { CoursesModule } from '@/components/modules/CoursesModule';
 import { StudentsModule } from '@/components/modules/StudentsModule';
 import { StaffsModule } from '@/components/modules/StaffsModule';
 import { AttendanceModule } from '@/components/modules/AttendanceModule';
+import { DailyAttendanceList } from '@/components/modules/DailyAttendanceList';
 import { FeeManagementModule } from '@/components/modules/FeeManagementModule';
 import { SalaryManagementModule } from '@/components/modules/SalaryManagementModule';
 import { AccountBookModule } from '@/components/modules/AccountBookModule';
@@ -388,6 +389,14 @@ export default function FounderDashboardPage() {
             ))}
           </div>
 
+          <DailyAttendanceList
+            branches={branches}
+            defaultBranchId={branchFilter}
+            canSwitchBranch={true}
+            isFounder={true}
+            title="Today's Full Attendance List (Students, Staff & Admins)"
+          />
+
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <BranchComparisonChart branches={data.branches} />
             <IncomeVsExpenseChart data={data.monthlySeries} />
@@ -665,6 +674,7 @@ export default function FounderDashboardPage() {
           branches={branches}
           defaultBranchId={branchFilter !== 'ALL' ? branchFilter : branches[0]?.id ?? ''}
           canSwitchBranch={true}
+          isFounder={true}
         />
       )}
       {activeTab === 'fees' && <FeeManagementModule branchIdFilter={branchFilter} canManage={true} />}
